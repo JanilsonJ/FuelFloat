@@ -21,10 +21,10 @@ class InmetroRepository(context: Context) {
                 runCatching {
                     val item = array.getJSONObject(index)
                     VehicleData(
-                        marca = item.getString("marca").requireNotBlank("marca"),
-                        modelo = item.getString("modelo").requireNotBlank("modelo"),
+                        marca = item.getString("marca").requireNotBlank("marca").normalizedName(),
+                        modelo = item.getString("modelo").requireNotBlank("modelo").normalizedName(),
                         ano = item.getString("ano").requireNotBlank("ano"),
-                        versao = item.getString("versao").requireNotBlank("versao"),
+                        versao = item.getString("versao").requireNotBlank("versao").normalizedName(),
                         etanol_cidade = item.getDouble("etanol_cidade").requirePositive("etanol_cidade"),
                         etanol_estrada = item.getDouble("etanol_estrada").requirePositive("etanol_estrada"),
                         gasolina_cidade = item.getDouble("gasolina_cidade").requirePositive("gasolina_cidade"),
@@ -39,6 +39,9 @@ class InmetroRepository(context: Context) {
 
     private fun String.requireNotBlank(field: String): String =
         trim().takeIf(String::isNotEmpty) ?: error("Campo '$field' vazio")
+
+    private fun String.normalizedName(): String = trim().lowercase(java.util.Locale.ROOT)
+        .split(Regex("\\s+")).joinToString(" ") { it.replaceFirstChar { c -> c.titlecase(java.util.Locale("pt", "BR")) } }
 
     private fun Double.requirePositive(field: String): Double =
         takeIf { it.isFinite() && it > 0 } ?: error("Campo '$field' inválido")

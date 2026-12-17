@@ -102,7 +102,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         // application overlay must be inflated with the app's Material theme explicitly.
         val themedContext = ContextThemeWrapper(this, R.style.Theme_TanqueCerto)
         val view=LayoutInflater.from(themedContext).inflate(R.layout.layout_fuel_result,null)
-        val prices=view.findViewById<TextView>(R.id.capturedPrices);val recommendation=view.findViewById<TextView>(R.id.recommendation);val detail=view.findViewById<TextView>(R.id.resultDetail);val manual=view.findViewById<LinearLayout>(R.id.manualInputs);val selector=view.findViewById<Spinner>(R.id.vehicleSpinner)
+        val prices=view.findViewById<TextView>(R.id.capturedPrices);val recommendation=view.findViewById<TextView>(R.id.recommendation);val detail=view.findViewById<TextView>(R.id.resultDetail);val selector=view.findViewById<Spinner>(R.id.vehicleSpinner)
         val store=VehicleStore(this);vehicles=store.getVehicles();selectedVehicle=store.getSelectedVehicle()
         selector.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,vehicles.map{ "${it.name} (${it.consumptionLabel()})" }.ifEmpty{listOf("Cadastre um veículo no TanqueCerto")})
         selector.setSelection(vehicles.indexOfFirst{it.id==selectedVehicle?.id}.coerceAtLeast(0))
@@ -111,35 +111,13 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
             override fun onItemSelected(parent:AdapterView<*>?, item:View?, position:Int,id:Long){selectedVehicle=vehicles.getOrNull(position);selectedVehicle?.let(store::select);render(prices,recommendation,detail,message)}
         }
         render(prices,recommendation,detail,message)
-        val manualButton=view.findViewById<TextView>(R.id.manualButton)
-        val closeButton=view.findViewById<ImageButton>(R.id.closeResultButton)
-        closeButton.setOnClickListener{hideResultCard();showFloatingButton()}
         val screenWidth = resources.displayMetrics.widthPixels
         val horizontalMargin = dp(12)
-        val params=WindowManager.LayoutParams((screenWidth - horizontalMargin * 2).coerceAtLeast(dp(280)),WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL;x=0;y=dp(92);softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN};resultParams=params
-        view.setOnTouchListener { _, event ->
-            if (event.action == MotionEvent.ACTION_OUTSIDE && manual.visibility == View.VISIBLE) {
-                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                    .hideSoftInputFromWindow(view.windowToken, 0)
-                manual.visibility = View.GONE
-                params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                runCatching { windowManager.updateViewLayout(view, params) }
-            }
-            false
-        }
-        if (activePrices.ethanol != null) view.findViewById<EditText>(R.id.ethanolInput).setText(activePrices.ethanol.toString())
-        if (activePrices.regular != null) view.findViewById<EditText>(R.id.regularInput).setText(activePrices.regular.toString())
-        if (activePrices.premium != null) view.findViewById<EditText>(R.id.premiumInput).setText(activePrices.premium.toString())
-        manualButton.setOnClickListener {
-            val opening=manual.visibility!=View.VISIBLE
-            manual.visibility=if(opening)View.VISIBLE else View.GONE
-            if(opening){ manualButton.text="Aplicar preços";params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv();runCatching{windowManager.updateViewLayout(view,params)};resultTimeout?.let(handler::removeCallbacks) }
-            else { activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput));render(prices,recommendation,detail,null) }
-        }
+        val params = WindowManager.LayoutParams((screenWidth - horizontalMargin * 2).coerceAtLeast(dp(280)), WindowManager.LayoutParams.WRAP_CONTENT, overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; x = 0; y = dp(92) }
+        resultParams = params
         resultCard=view;runCatching{windowManager.addView(view,params)}.onFailure{resultCard=null;Log.e(TAG,"Falha ao exibir resultado",it)}
         resultTimeout=null
     }
-    private fun readPrice(view:View,id:Int)=view.findViewById<EditText>(id).text.toString().trim().replace(',','.').toDoubleOrNull()
     private fun render(prices:TextView,recommendation:TextView,detail:TextView,message:String?){
         prices.text=activePrices.allOptions().joinToString("  |  "){ "${shortFuelName(it.name)} ${formatPrice(it.price)}" }.ifBlank{"Nenhum preço identificado"}
         val vehicle=selectedVehicle
