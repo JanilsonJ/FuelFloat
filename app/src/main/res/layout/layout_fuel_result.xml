@@ -1,14 +1,165 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" app:cardBackgroundColor="#1E2228" app:cardCornerRadius="16dp" app:cardElevation="8dp" app:strokeColor="#374151" app:strokeWidth="1dp">
- <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
-   <TextView android:id="@+id/recommendation" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:background="#173D36" android:maxLines="1" android:ellipsize="end" android:padding="9dp" android:text="ETANOL COMPENSA" android:textColor="#6EE7B7" android:textSize="17sp" android:textStyle="bold" />
-   <ImageButton android:id="@+id/closeResultButton" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:background="?attr/selectableItemBackgroundBorderless" android:contentDescription="Fechar resultado" android:src="@android:drawable/ic_menu_close_clear_cancel" android:tint="#A8AFBC" />
-  </LinearLayout>
-  <TextView android:id="@+id/resultTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Por quê?" android:textColor="#F3F4F6" android:textSize="14sp" />
-  <TextView android:id="@+id/resultDetail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="" android:textColor="#A8AFBC" android:textSize="13sp" />
-  <TextView android:id="@+id/capturedPrices" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:textColor="#E2E5EA" android:textSize="13sp" />
-  <TextView android:id="@+id/vehicleLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:background="#303642" android:padding="9dp" android:text="Selecione veículo ▼" android:textColor="#AAB2C0" android:textSize="13sp" android:textStyle="bold" />
-  <Spinner android:id="@+id/vehicleSpinner" android:layout_width="match_parent" android:layout_height="40dp" android:visibility="gone" />
- </LinearLayout>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="#282D35"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="8dp"
+    app:strokeColor="#374151"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/vehicleLabel"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:background="#1E2228"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minWidth="48dp"
+                android:paddingHorizontal="12dp"
+                android:text="🚗 Veículo ▾"
+                android:textColor="#D1D5DB"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <ImageButton
+                android:id="@+id/reloadResultButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Reler preços da tela"
+                android:src="@android:drawable/ic_popup_sync"
+                android:tint="#A8AFBC" />
+
+            <ImageButton
+                android:id="@+id/closeResultButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Fechar resultado"
+                android:src="@android:drawable/ic_menu_close_clear_cancel"
+                android:tint="#A8AFBC" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/recommendation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:fontFeatureSettings="tnum"
+            android:text="⛽ Compare os preços"
+            android:textColor="#6EE7B7"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp">
+
+            <TextView
+                android:id="@+id/cutoffLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|start"
+                android:text="Corte: —"
+                android:textColor="#A8AFBC"
+                android:textSize="11sp" />
+
+            <View
+                android:id="@+id/cutoffMarker"
+                android:layout_width="1dp"
+                android:layout_height="20dp"
+                android:layout_gravity="top|start"
+                android:background="#A8AFBC" />
+
+            <FrameLayout
+                android:id="@+id/comparisonTrack"
+                android:layout_width="match_parent"
+                android:layout_height="8dp"
+                android:layout_gravity="bottom"
+                android:layout_marginTop="24dp"
+                android:background="#141619">
+
+                <View
+                    android:id="@+id/comparisonFill"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:background="#6EE7B7" />
+            </FrameLayout>
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/comparisonText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="7dp"
+            android:text="Aguardando preços de etanol e gasolina"
+            android:textColor="#A8AFBC"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/resultTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="#F3F4F6"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/resultDetail"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:textColor="#A8AFBC"
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:background="#374151" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/capturedPrices"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="#E2E5EA"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/savingsBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="#334A9B78"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp"
+                android:textColor="#6EE7B7"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

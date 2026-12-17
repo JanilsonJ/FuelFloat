@@ -7,11 +7,12 @@ class InmetroRepository(context: Context) {
     private val vehicles: List<VehicleData> = loadVehicles(context)
 
     fun all(): List<VehicleData> = vehicles
-    fun marcas(): List<String> = vehicles.map { it.marca }.distinct().sorted()
-    fun modelos(marca: String): List<String> = vehicles.filter { it.marca == marca }.map { it.modelo }.distinct().sorted()
-    fun anos(marca: String, modelo: String): List<String> = vehicles.filter { it.marca == marca && it.modelo == modelo }.map { it.ano }.distinct().sortedDescending()
+    fun marcas(): List<String> = vehicles.groupBy { it.marca.trim().uppercase(java.util.Locale.ROOT) }
+        .values.map { group -> group.first().marca.trim() }.sorted()
+    fun modelos(marca: String): List<String> = vehicles.filter { it.marca.matchesCatalog(marca) }.map { it.modelo.trim() }.distinctBy { it.uppercase(java.util.Locale.ROOT) }.sorted()
+    fun anos(marca: String, modelo: String): List<String> = vehicles.filter { it.marca.matchesCatalog(marca) && it.modelo.matchesCatalog(modelo) }.map { it.ano.trim() }.distinct().sortedDescending()
     fun versoes(marca: String, modelo: String, ano: String): List<VehicleData> = vehicles.filter {
-        it.marca == marca && it.modelo == modelo && it.ano == ano
+        it.marca.matchesCatalog(marca) && it.modelo.matchesCatalog(modelo) && it.ano.matchesCatalog(ano)
     }.sortedBy { it.versao }
 
     private fun loadVehicles(context: Context): List<VehicleData> = try {
@@ -23,7 +24,7 @@ class InmetroRepository(context: Context) {
                     VehicleData(
                         marca = item.getString("marca").requireNotBlank("marca").normalizedName(),
                         modelo = item.getString("modelo").requireNotBlank("modelo").normalizedName(),
-                        ano = item.getString("ano").requireNotBlank("ano"),
+                        ano = item.getString("ano").requireNotBlank("ano").trim(),
                         versao = item.getString("versao").requireNotBlank("versao").normalizedName(),
                         etanol_cidade = item.getDouble("etanol_cidade").requirePositive("etanol_cidade"),
                         etanol_estrada = item.getDouble("etanol_estrada").requirePositive("etanol_estrada"),
@@ -39,6 +40,8 @@ class InmetroRepository(context: Context) {
 
     private fun String.requireNotBlank(field: String): String =
         trim().takeIf(String::isNotEmpty) ?: error("Campo '$field' vazio")
+
+    private fun String.matchesCatalog(param: String): Boolean = trim().equals(param.trim(), ignoreCase = true)
 
     private fun String.normalizedName(): String = trim().lowercase(java.util.Locale.ROOT)
         .split(Regex("\\s+")).joinToString(" ") { it.replaceFirstChar { c -> c.titlecase(java.util.Locale("pt", "BR")) } }

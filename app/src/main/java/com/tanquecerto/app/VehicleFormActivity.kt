@@ -58,26 +58,43 @@ class VehicleFormActivity : Activity() {
     }
 
     private fun setupCatalog() {
+        fun prepare(view: android.widget.AutoCompleteTextView) {
+            view.inputType = android.text.InputType.TYPE_NULL
+            view.isFocusable = false
+            view.isClickable = true
+            view.setOnClickListener { (it as android.widget.AutoCompleteTextView).showDropDown() }
+        }
         fun fill(view: android.widget.AutoCompleteTextView, options: List<String>, selected: (String) -> Unit) {
             view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, options))
+            view.isEnabled = options.isNotEmpty()
             view.setOnItemClickListener { _, _, position, _ -> options.getOrNull(position)?.let(selected) }
         }
+        listOf(binding.catalogBrand, binding.catalogModel, binding.catalogYear, binding.catalogVersion).forEach(::prepare)
+        binding.catalogModel.isEnabled = false
+        binding.catalogYear.isEnabled = false
+        binding.catalogVersion.isEnabled = false
         fill(binding.catalogBrand, repository.marcas()) { brand ->
-            binding.catalogModel.setText(""); binding.catalogYear.setText(""); binding.catalogVersion.setText("")
+            binding.catalogModel.setText("", false); binding.catalogYear.setText("", false); binding.catalogVersion.setText("", false)
+            selectedPbev = null
+            binding.catalogYear.isEnabled = false; binding.catalogVersion.isEnabled = false
             fill(binding.catalogModel, repository.modelos(brand)) { model ->
+                binding.catalogYear.setText("", false); binding.catalogVersion.setText("", false)
+                selectedPbev = null
+                binding.catalogVersion.isEnabled = false
                 fill(binding.catalogYear, repository.anos(brand, model)) { year ->
+                    binding.catalogVersion.setText("", false)
+                    selectedPbev = null
                     val versions = repository.versoes(brand, model, year)
-                    fill(binding.catalogVersion, versions.map { it.versao }) { version ->
-                        selectedPbev = versions.firstOrNull { it.versao == version }
+                    fill(binding.catalogVersion, versions.map { it.versao }.distinct()) { version ->
+                        selectedPbev = versions.firstOrNull { it.versao.equals(version, ignoreCase = true) }
                         selectedPbev?.let(::applyCatalog)
                     }
                 }
             }
         }
     }
-
     private fun applyCatalog(data: VehicleData) {
-        binding.brandField.setText(data.marca); binding.modelField.setText(data.modelo); binding.versionField.setText("${data.versao} • ${data.ano}")
+        binding.brandField.setText(data.marca); binding.modelField.setText(data.modelo); binding.versionField.setText("${data.versao} â€¢ ${data.ano}")
         val values = when (binding.cycleToggle.checkedButtonId) {
             binding.roadCycle.id -> data.gasolina_estrada to data.etanol_estrada
             binding.mixedCycle.id -> ((data.gasolina_cidade + data.gasolina_estrada) / 2) to ((data.etanol_cidade + data.etanol_estrada) / 2)
