@@ -104,20 +104,20 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         // application overlay must be inflated with the app's Material theme explicitly.
         val themedContext = ContextThemeWrapper(this, R.style.Theme_TanqueCerto)
         val view=LayoutInflater.from(themedContext).inflate(R.layout.layout_fuel_result,null)
-        val prices=view.findViewById<TextView>(R.id.capturedPrices);val recommendation=view.findViewById<TextView>(R.id.recommendation);val manual=view.findViewById<LinearLayout>(R.id.manualInputs);val selector=view.findViewById<Spinner>(R.id.vehicleSpinner)
+        val prices=view.findViewById<TextView>(R.id.capturedPrices);val recommendation=view.findViewById<TextView>(R.id.recommendation);val detail=view.findViewById<TextView>(R.id.resultDetail);val manual=view.findViewById<LinearLayout>(R.id.manualInputs);val selector=view.findViewById<Spinner>(R.id.vehicleSpinner)
         val store=VehicleStore(this);vehicles=store.getVehicles();selectedVehicle=store.getSelectedVehicle()
         selector.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,vehicles.map{ "${it.name} (${it.consumptionLabel()})" }.ifEmpty{listOf("Cadastre um veículo no FuelFloat")})
         selector.setSelection(vehicles.indexOfFirst{it.id==selectedVehicle?.id}.coerceAtLeast(0))
         selector.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
             override fun onNothingSelected(parent:AdapterView<*>?)=Unit
-            override fun onItemSelected(parent:AdapterView<*>?, item:View?, position:Int,id:Long){selectedVehicle=vehicles.getOrNull(position);selectedVehicle?.let(store::select);render(prices,recommendation,message)}
+            override fun onItemSelected(parent:AdapterView<*>?, item:View?, position:Int,id:Long){selectedVehicle=vehicles.getOrNull(position);selectedVehicle?.let(store::select);render(prices,recommendation,detail,message)}
         }
-        render(prices,recommendation,message)
+        render(prices,recommendation,detail,message)
         view.findViewById<Button>(R.id.manualButton).setOnClickListener{manual.visibility=if(manual.visibility==View.VISIBLE)View.GONE else View.VISIBLE;resultTimeout?.let(handler::removeCallbacks)}
         view.findViewById<Button>(R.id.closeResultButton).setOnClickListener{hideResultCard();showFloatingButton()}
         view.findViewById<Button>(R.id.calculateManualButton).setOnClickListener{
             activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput))
-            render(prices,recommendation,null)
+            render(prices,recommendation,detail,null)
         }
         val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.BOTTOM or Gravity.END;x=dp(16);y=dp(92);softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN};resultParams=params
         view.setOnTouchListener { _, event ->
@@ -138,27 +138,37 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
             val opening=manual.visibility!=View.VISIBLE
             manual.visibility=if(opening)View.VISIBLE else View.GONE
             if(opening){ manualButton.text="Aplicar preços";params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv();runCatching{windowManager.updateViewLayout(view,params)};resultTimeout?.let(handler::removeCallbacks) }
-            else { activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput));render(prices,recommendation,null) }
+            else { activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput));render(prices,recommendation,detail,null) }
         }
         view.findViewById<Button>(R.id.calculateManualButton).setOnClickListener {
             activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput))
-            manual.visibility=View.GONE;manualButton.text="Editar preços";params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;runCatching{windowManager.updateViewLayout(view,params)};render(prices,recommendation,null)
+            manual.visibility=View.GONE;manualButton.text="Editar";params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;runCatching{windowManager.updateViewLayout(view,params)};render(prices,recommendation,detail,null)
         }
         resultCard=view;runCatching{windowManager.addView(view,params)}.onFailure{resultCard=null;Log.e(TAG,"Falha ao exibir resultado",it)}
         resultTimeout=Runnable{hideResultCard()}.also{handler.postDelayed(it,RESULT_TIMEOUT_MS)}
     }
     private fun readPrice(view:View,id:Int)=view.findViewById<EditText>(id).text.toString().trim().replace(',','.').toDoubleOrNull()
-    private fun render(prices:TextView,recommendation:TextView,message:String?){
-        prices.text=activePrices.allOptions().joinToString("  |  "){ "${it.name}: ${formatPrice(it.price)}" }.ifBlank{"Nenhum preço identificado"}
+    private fun render(prices:TextView,recommendation:TextView,detail:TextView,message:String?){
+        prices.text=activePrices.allOptions().joinToString("  |  "){ "${shortFuelName(it.name)} ${formatPrice(it.price)}" }.ifBlank{"Nenhum preço identificado"}
         val vehicle=selectedVehicle
         val result=vehicle?.let{FuelCalculator.recommend(activePrices,it)}
-        recommendation.text=message?:result?.fuel?:"Selecione um veículo"
+        recommendation.text=if(message!=null) "REVISAR PREÇOS" else result?.let { option ->
+            val fuelPrice=activePrices.allOptions().firstOrNull { item -> item.name.contains(if(option.fuel.contains("ETANOL")) "Etanol" else "Gasolina",true) }?.let { formatPrice(it.price) }.orEmpty()
+            "${option.fuel} • $fuelPrice"
+        }?:"SELECIONE VEÍCULO"
         recommendation.setTextColor(getColor(if(result?.fuel?.contains("ETANOL")==true) R.color.etanolAccent else R.color.gasolinaAccent))
-        viewResultTitle(recommendation,message,result)
+        viewResultTitle(detail,message,result)
+        val selector=resultCard?.findViewById<Spinner>(R.id.vehicleSpinner)
+        val label=resultCard?.findViewById<TextView>(R.id.vehicleLabel)
+        label?.text=vehicle?.name?:"Cadastre um veículo"
+        label?.setOnClickListener { selector?.visibility=if(selector.visibility==View.VISIBLE)View.GONE else View.VISIBLE }
     }
-    private fun viewResultTitle(recommendation:TextView,message:String?,result:FuelRecommendation?){
-        val title=result?.message.orEmpty()
-        resultCard?.findViewById<TextView>(R.id.resultTitle)?.text=message?:title
+    private fun shortFuelName(name:String)=when(name){"Etanol"->"E";"Gasolina comum"->"G";"Gasolina aditivada"->"GA";"Diesel"->"D";else->name.take(8)}
+    private fun viewResultTitle(detail:TextView,message:String?,result:FuelRecommendation?){
+        val vehicle=selectedVehicle
+        val title=if(result?.fuel=="ETANOL COMPENSA"&&vehicle?.gasolineKmPerLiter!=null&&vehicle.ethanolKmPerLiter!=null) String.format(Locale("pt","BR"),"%.1f%% da autonomia (corte HB20X: %.1f%%)",vehicle.ethanolKmPerLiter/vehicle.gasolineKmPerLiter*100,vehicle.ethanolKmPerLiter/vehicle.gasolineKmPerLiter*100) else result?.fuel?.lowercase(Locale("pt","BR"))?.replaceFirstChar{it.titlecase(Locale("pt","BR"))}.orEmpty()
+        resultCard?.findViewById<TextView>(R.id.resultTitle)?.text=message?:title.ifBlank{"Compare os preços capturados"}
+        detail.text=if(message!=null) message else result?.message?:"Selecione um veículo para estimar a economia."
     }
     private fun hideResultCard(){resultTimeout?.let(handler::removeCallbacks);resultTimeout=null;resultCard?.let{runCatching{windowManager.removeView(it)}};resultCard=null;resultParams=null}
     private fun formatPrice(value:Double)=String.format(Locale("pt","BR"),"R$ %.2f",value)
