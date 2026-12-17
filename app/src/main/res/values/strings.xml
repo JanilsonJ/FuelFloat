@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">FuelFloat</string>
+    <string name="accessibility_description">Exibe o assistente FuelFloat no aplicativo de preços escolhido e lê os preços visíveis quando solicitado.</string>
+</resources>
