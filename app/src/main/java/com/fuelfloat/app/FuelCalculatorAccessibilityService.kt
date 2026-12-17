@@ -116,7 +116,9 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         val manualButton=view.findViewById<TextView>(R.id.manualButton)
         val closeButton=view.findViewById<ImageButton>(R.id.closeResultButton)
         closeButton.setOnClickListener{hideResultCard();showFloatingButton()}
-        val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.BOTTOM or Gravity.END;x=dp(16);y=dp(92);softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN};resultParams=params
+        val screenWidth = resources.displayMetrics.widthPixels
+        val horizontalMargin = dp(12)
+        val params=WindowManager.LayoutParams((screenWidth - horizontalMargin * 2).coerceAtLeast(dp(280)),WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL;x=0;y=dp(92);softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN};resultParams=params
         view.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE && manual.visibility == View.VISIBLE) {
                 (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
@@ -137,7 +139,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
             else { activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput));render(prices,recommendation,detail,null) }
         }
         resultCard=view;runCatching{windowManager.addView(view,params)}.onFailure{resultCard=null;Log.e(TAG,"Falha ao exibir resultado",it)}
-        resultTimeout=Runnable{hideResultCard()}.also{handler.postDelayed(it,RESULT_TIMEOUT_MS)}
+        resultTimeout=null
     }
     private fun readPrice(view:View,id:Int)=view.findViewById<EditText>(id).text.toString().trim().replace(',','.').toDoubleOrNull()
     private fun render(prices:TextView,recommendation:TextView,detail:TextView,message:String?){
@@ -167,7 +169,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
     private fun selectedTargetPackages()=getSharedPreferences(PREFERENCES,MODE_PRIVATE).getStringSet(TARGET_PACKAGES_KEY,emptySet()).orEmpty().toSet()
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     private fun overlayType()=if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-    companion object{const val PREFERENCES="fuel_float_preferences";const val TARGET_PACKAGE_KEY="target_package_name";const val TARGET_PACKAGES_KEY="target_package_names";const val POSTOAKI_PACKAGE_PREFIX="com.coffeeincode.postoaki.";private const val TAG="FUEL_PARSER";private const val PARSER_TAG="TANQUE_CERTO_PARSER";private const val RESULT_TIMEOUT_MS=8000L}
+    companion object{const val PREFERENCES="fuel_float_preferences";const val TARGET_PACKAGE_KEY="target_package_name";const val TARGET_PACKAGES_KEY="target_package_names";const val POSTOAKI_PACKAGE_PREFIX="com.coffeeincode.postoaki.";private const val TAG="FUEL_PARSER";private const val PARSER_TAG="TANQUE_CERTO_PARSER"}
 }
 
 data class FuelOption(val name:String,val price:Double,val kind:FuelKind=FuelKind.OTHER)
