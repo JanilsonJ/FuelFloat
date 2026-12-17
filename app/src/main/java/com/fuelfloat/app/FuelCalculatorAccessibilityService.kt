@@ -12,6 +12,7 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.ContextThemeWrapper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.*
@@ -98,7 +99,11 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
     }
 
     private fun showResultCard(message:String?){
-        hideResultCard();val view=LayoutInflater.from(this).inflate(R.layout.layout_fuel_result,null)
+        hideResultCard()
+        // The accessibility service has no Activity theme attached. Material views in an
+        // application overlay must be inflated with the app's Material theme explicitly.
+        val themedContext = ContextThemeWrapper(this, R.style.Theme_TanqueCerto)
+        val view=LayoutInflater.from(themedContext).inflate(R.layout.layout_fuel_result,null)
         val prices=view.findViewById<TextView>(R.id.capturedPrices);val recommendation=view.findViewById<TextView>(R.id.recommendation);val manual=view.findViewById<LinearLayout>(R.id.manualInputs);val selector=view.findViewById<Spinner>(R.id.vehicleSpinner)
         val store=VehicleStore(this);vehicles=store.getVehicles();selectedVehicle=store.getSelectedVehicle()
         selector.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,vehicles.map{ "${it.name} (${it.consumptionLabel()})" }.ifEmpty{listOf("Cadastre um veículo no FuelFloat")})
