@@ -105,15 +105,15 @@ data class FuelPrices(val ethanol:Double?=null,val regular:Double?=null,val prem
     fun isEmpty()=allOptions().isEmpty()
 }
 data class FuelRecommendation(val fuel:String,val message:String)
-data class Vehicle(val id:String,val name:String,val gasolineKmPerLiter:Double,val ethanolKmPerLiter:Double?,val dieselKmPerLiter:Double?,val acceptsEthanol:Boolean){fun consumptionLabel()=buildList{add("gasolina $gasolineKmPerLiter km/L");ethanolKmPerLiter?.let{add("etanol $it km/L")};dieselKmPerLiter?.let{add("diesel $it km/L")}}.joinToString(" • ")}
+data class Vehicle(val id:String,val name:String,val gasolineKmPerLiter:Double?,val ethanolKmPerLiter:Double?,val dieselKmPerLiter:Double?,val acceptsEthanol:Boolean){fun consumptionLabel()=buildList{gasolineKmPerLiter?.let{add("gasolina $it km/L")};ethanolKmPerLiter?.let{add("etanol $it km/L")};dieselKmPerLiter?.let{add("diesel $it km/L")}}.joinToString(" • ")}
 class VehicleStore(context:Context){
     private val prefs=context.getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES,Context.MODE_PRIVATE)
-    fun getVehicles():List<Vehicle> = prefs.getString(KEY,"").orEmpty().split('\n').filter{it.isNotBlank()}.mapNotNull{row->val p=row.split('|');if(p.size!=6)null else runCatching{Vehicle(p[0],java.net.URLDecoder.decode(p[1],"UTF-8"),p[2].toDouble(),p[3].toDoubleOrNull(),p[4].toDoubleOrNull(),p[5].toBoolean())}.getOrNull()}
+    fun getVehicles():List<Vehicle> = prefs.getString(KEY,"").orEmpty().split('\n').filter{it.isNotBlank()}.mapNotNull{row->val p=row.split('|');if(p.size!=6)null else runCatching{Vehicle(p[0],java.net.URLDecoder.decode(p[1],"UTF-8"),p[2].toDoubleOrNull(),p[3].toDoubleOrNull(),p[4].toDoubleOrNull(),p[5].toBoolean())}.getOrNull()}
     fun save(v:Vehicle){persist(getVehicles().filterNot{it.id==v.id}+v);select(v)}
     fun deleteVehicle(id:String){persist(getVehicles().filterNot{it.id==id});if(prefs.getString(SELECTED,null)==id)prefs.edit().remove(SELECTED).apply()}
     fun select(v:Vehicle){prefs.edit().putString(SELECTED,v.id).apply()}
     fun getSelectedVehicle():Vehicle?{val list=getVehicles();return list.firstOrNull{it.id==prefs.getString(SELECTED,null)}?:list.firstOrNull()?.also(::select)}
-    private fun persist(list:List<Vehicle>){prefs.edit().putString(KEY,list.joinToString("\n"){listOf(it.id,java.net.URLEncoder.encode(it.name,"UTF-8"),it.gasolineKmPerLiter.toString(),it.ethanolKmPerLiter?.toString().orEmpty(),it.dieselKmPerLiter?.toString().orEmpty(),it.acceptsEthanol.toString()).joinToString("|")}).apply()}
+    private fun persist(list:List<Vehicle>){prefs.edit().putString(KEY,list.joinToString("\n"){listOf(it.id,java.net.URLEncoder.encode(it.name,"UTF-8"),it.gasolineKmPerLiter?.toString().orEmpty(),it.ethanolKmPerLiter?.toString().orEmpty(),it.dieselKmPerLiter?.toString().orEmpty(),it.acceptsEthanol.toString()).joinToString("|")}).apply()}
     companion object{private const val KEY="vehicles";private const val SELECTED="selected_vehicle"}
 }
 object FuelCalculator{

@@ -14,6 +14,8 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
+import android.widget.CheckBox
+import android.text.InputFilter
 import com.fuelfloat.app.databinding.ActivityMainBinding
 
 class MainActivity : Activity() {
@@ -143,11 +145,22 @@ class MainActivity : Activity() {
             form.addView(this)
         }
         val name = field("Nome do veículo", existing?.name.orEmpty())
+        name.filters = arrayOf(InputFilter.LengthFilter(VEHICLE_NAME_MAX_LENGTH))
+        val gasolineCheck = CheckBox(this).apply { text = "Gasolina (comum e aditivada)"; isChecked = existing?.gasolineKmPerLiter != null }
+        val ethanolCheck = CheckBox(this).apply { text = "Etanol"; isChecked = existing?.acceptsEthanol ?: true }
+        val dieselCheck = CheckBox(this).apply { text = "Diesel"; isChecked = existing?.dieselKmPerLiter != null }
+        form.addView(ethanolCheck)
+        form.addView(gasolineCheck)
+        form.addView(dieselCheck)
         val gasoline = field("Consumo gasolina (km/L)", existing?.gasolineKmPerLiter?.toString().orEmpty(), true)
         val ethanol = field("Consumo etanol (km/L)", existing?.ethanolKmPerLiter?.toString().orEmpty(), true)
-        val diesel = field("Consumo diesel (km/L, opcional)", existing?.dieselKmPerLiter?.toString().orEmpty(), true)
-        val flex = android.widget.CheckBox(this).apply { text = "Aceita gasolina (comum/aditivada) e etanol"; isChecked = existing?.acceptsEthanol ?: true }
-        form.addView(flex)
+        gasoline.visibility = if (gasolineCheck.isChecked) android.view.View.VISIBLE else android.view.View.GONE
+        gasolineCheck.setOnCheckedChangeListener { _, checked -> gasoline.visibility = if (checked) android.view.View.VISIBLE else android.view.View.GONE }
+        val diesel = field("Consumo diesel (km/L)", existing?.dieselKmPerLiter?.toString().orEmpty(), true)
+        diesel.visibility = if (dieselCheck.isChecked) android.view.View.VISIBLE else android.view.View.GONE
+        dieselCheck.setOnCheckedChangeListener { _, checked -> diesel.visibility = if (checked) android.view.View.VISIBLE else android.view.View.GONE }
+        ethanol.visibility = if (ethanolCheck.isChecked) android.view.View.VISIBLE else android.view.View.GONE
+        ethanolCheck.setOnCheckedChangeListener { _, checked -> ethanol.visibility = if (checked) android.view.View.VISIBLE else android.view.View.GONE }
         AlertDialog.Builder(this).setTitle(if (existing == null) "Cadastrar veículo" else "Editar veículo")
             .setView(form).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null)
             .create().also { dialog ->
@@ -157,10 +170,15 @@ class MainActivity : Activity() {
                         val gas = gasoline.text.toString().replace(',', '.').toDoubleOrNull()
                         val eth = ethanol.text.toString().replace(',', '.').toDoubleOrNull()
                         val die = diesel.text.toString().replace(',', '.').toDoubleOrNull()
-                        if (carName.isBlank() || gas == null || gas <= 0 || (flex.isChecked && (eth == null || eth <= 0)) || (die != null && die <= 0)) {
+                        val noFuelSelected = !gasolineCheck.isChecked && !ethanolCheck.isChecked && !dieselCheck.isChecked
+                        if (carName.isBlank() || noFuelSelected ||
+                            (gasolineCheck.isChecked && (gas == null || gas <= 0)) ||
+                            (ethanolCheck.isChecked && (eth == null || eth <= 0)) ||
+                            (dieselCheck.isChecked && (die == null || die <= 0))) {
                             Toast.makeText(this, "Informe nome e consumos válidos para os combustíveis aceitos", Toast.LENGTH_LONG).show(); return@setOnClickListener
                         }
-                        val car = Vehicle(existing?.id ?: java.util.UUID.randomUUID().toString(), carName, gas, eth, die, flex.isChecked)
+                        val car = Vehicle(existing?.id ?: java.util.UUID.randomUUID().toString(), carName, gas?.takeIf { gasolineCheck.isChecked },
+                            eth.takeIf { ethanolCheck.isChecked }, die.takeIf { dieselCheck.isChecked }, ethanolCheck.isChecked)
                         VehicleStore(this).save(car)
                         dialog.dismiss()
                     }
@@ -189,4 +207,6 @@ class MainActivity : Activity() {
     }
 
     private data class InstalledApp(val packageName: String, val label: String)
+
+    companion object { private const val VEHICLE_NAME_MAX_LENGTH = 30 }
 }
