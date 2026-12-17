@@ -11,6 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.Toast
 import com.fuelfloat.app.databinding.ActivityMainBinding
 
 class MainActivity : Activity() {
@@ -30,6 +33,7 @@ class MainActivity : Activity() {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
         binding.selectAppsButton.setOnClickListener { showAppPicker() }
+        binding.manageCarsButton.setOnClickListener { showCarsDialog() }
         initializeEtanoisSelectionIfNeeded()
         updateSelectedApps()
     }
@@ -83,18 +87,20 @@ class MainActivity : Activity() {
 
     private fun initializeEtanoisSelectionIfNeeded() {
         val preferences = getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE)
-        val selected = preferences.getStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, emptySet()).orEmpty()
-        if (selected.isNotEmpty()) return
-
+        val selected = preferences.getStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, emptySet())
+            .orEmpty().toMutableSet()
         val legacyPackage = preferences.getString(FuelCalculatorAccessibilityService.TARGET_PACKAGE_KEY, null)
-        val etanois = queryLaunchableApps().firstOrNull { app ->
-            app.packageName == legacyPackage ||
-                app.packageName.contains("postoaki", ignoreCase = true) ||
-                app.label.contains("etan", ignoreCase = true)
-        } ?: return
+        val postoAkiApps = queryLaunchableApps()
+            .filter { it.packageName.startsWith(FuelCalculatorAccessibilityService.POSTOAKI_PACKAGE_PREFIX) }
+            .map { it.packageName }
+
+        // Always include installed PostoAki white-label apps, while preserving manual selections.
+        selected.addAll(postoAkiApps)
+        if (selected.isEmpty() && legacyPackage != null) selected.add(legacyPackage)
+        if (selected.isEmpty()) return
 
         preferences.edit()
-            .putStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, setOf(etanois.packageName))
+            .putStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, selected)
             .remove(FuelCalculatorAccessibilityService.TARGET_PACKAGE_KEY)
             .apply()
     }
@@ -108,6 +114,58 @@ class MainActivity : Activity() {
         }
         val labels = queryLaunchableApps().filter { it.packageName in selected }.map { it.label }
         binding.selectedAppsStatus.text = "Apps selecionados: ${labels.joinToString().ifBlank { selected.joinToString() }}"
+    }
+
+    private fun showCarsDialog() {
+        val cars = VehicleStore(this).getVehicles().toMutableList()
+        val labels = cars.map { "${it.name} (${it.consumptionLabel()})" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Veículos cadastrados")
+            .setItems(labels) { _, index -> showCarActions(cars[index]) }
+            .setPositiveButton("Adicionar veículo") { _, _ -> showCarForm(null) }
+            .setNegativeButton("Fechar", null).show()
+    }
+
+    private fun showCarActions(car: Vehicle) {
+        AlertDialog.Builder(this).setTitle(car.name)
+            .setItems(arrayOf("Editar", "Excluir")) { _, which ->
+                if (which == 0) showCarForm(car) else {
+                    VehicleStore(this).deleteVehicle(car.id)
+                    Toast.makeText(this, "Veículo removido", Toast.LENGTH_SHORT).show()
+                }
+            }.show()
+    }
+
+    private fun showCarForm(existing: Vehicle?) {
+        val form = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(48, 8, 48, 0) }
+        fun field(hint: String, value: String = "", numeric: Boolean = false) = EditText(this).apply {
+            this.hint = hint; setText(value)
+            if (numeric) inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            form.addView(this)
+        }
+        val name = field("Nome do veículo", existing?.name.orEmpty())
+        val gasoline = field("Consumo gasolina (km/L)", existing?.gasolineKmPerLiter?.toString().orEmpty(), true)
+        val ethanol = field("Consumo etanol (km/L)", existing?.ethanolKmPerLiter?.toString().orEmpty(), true)
+        val diesel = field("Consumo diesel (km/L, opcional)", existing?.dieselKmPerLiter?.toString().orEmpty(), true)
+        val flex = android.widget.CheckBox(this).apply { text = "Aceita gasolina (comum/aditivada) e etanol"; isChecked = existing?.acceptsEthanol ?: true }
+        form.addView(flex)
+        AlertDialog.Builder(this).setTitle(if (existing == null) "Cadastrar veículo" else "Editar veículo")
+            .setView(form).setNegativeButton("Cancelar", null).setPositiveButton("Salvar", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val carName = name.text.toString().trim()
+                        val gas = gasoline.text.toString().replace(',', '.').toDoubleOrNull()
+                        val eth = ethanol.text.toString().replace(',', '.').toDoubleOrNull()
+                        val die = diesel.text.toString().replace(',', '.').toDoubleOrNull()
+                        if (carName.isBlank() || gas == null || gas <= 0 || (flex.isChecked && (eth == null || eth <= 0)) || (die != null && die <= 0)) {
+                            Toast.makeText(this, "Informe nome e consumos válidos para os combustíveis aceitos", Toast.LENGTH_LONG).show(); return@setOnClickListener
+                        }
+                        val car = Vehicle(existing?.id ?: java.util.UUID.randomUUID().toString(), carName, gas, eth, die, flex.isChecked)
+                        VehicleStore(this).save(car)
+                        dialog.dismiss()
+                    }
+                }
+            }.show()
     }
 
     private fun updateStatuses() {

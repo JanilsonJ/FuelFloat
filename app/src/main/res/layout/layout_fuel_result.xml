@@ -22,6 +22,12 @@
         android:layout_marginTop="10dp"
         android:textSize="14sp" />
 
+    <Spinner
+        android:id="@+id/vehicleSpinner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" />
+
     <TextView
         android:id="@+id/recommendation"
         android:layout_width="match_parent"
@@ -56,6 +62,20 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Gasolina aditivada"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/dieselInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Diesel"
+            android:inputType="numberDecimal" />
+
+        <EditText
+            android:id="@+id/otherInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Outro combustível (preço)"
             android:inputType="numberDecimal" />
 
         <Button

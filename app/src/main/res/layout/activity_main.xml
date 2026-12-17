@@ -66,6 +66,13 @@
             android:layout_height="wrap_content"
             android:text="Selecionar apps" />
 
+        <Button
+            android:id="@+id/manageCarsButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Cadastrar e gerenciar veículos" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
