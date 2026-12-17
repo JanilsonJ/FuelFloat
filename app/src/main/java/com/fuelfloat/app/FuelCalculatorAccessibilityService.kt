@@ -36,7 +36,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         targetPackages = selectedTargetPackages()
         val pkg = event.packageName?.toString()
         when {
-            pkg != null && (pkg.startsWith(POSTOAKI_PACKAGE_PREFIX) || pkg in targetPackages) -> { if (!temporarilyHidden && android.provider.Settings.canDrawOverlays(this)) showFloatingButton() }
+            pkg?.startsWith("com.coffeeincode.postoaki.") == true || pkg != null && pkg in targetPackages -> { if (!temporarilyHidden && android.provider.Settings.canDrawOverlays(this)) showFloatingButton() }
             pkg == packageName -> Unit
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> { temporarilyHidden = false; hideFloatingButton() }
         }

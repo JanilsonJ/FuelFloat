@@ -1,4 +1,8 @@
 <resources>
     <string name="app_name">FuelFloat</string>
     <string name="accessibility_description">Exibe o assistente FuelFloat no aplicativo de preços escolhido e lê os preços visíveis quando solicitado.</string>
+    <string name="select_brand">Selecione a marca</string>
+    <string name="select_model">Selecione o modelo</string>
+    <string name="select_year">Selecione o ano</string>
+    <string name="select_version">Selecione versão / motorização</string>
 </resources>
