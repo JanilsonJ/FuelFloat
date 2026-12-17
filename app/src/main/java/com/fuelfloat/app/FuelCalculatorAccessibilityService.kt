@@ -29,28 +29,43 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
     private var activePrices = FuelPrices()
     private var vehicles: List<Vehicle> = emptyList()
     private var selectedVehicle: Vehicle? = null
+    private var ethanolInput: EditText? = null
+    private var regularInput: EditText? = null
+    private var premiumInput: EditText? = null
+    private var resultParams: WindowManager.LayoutParams? = null
+    private var activeTargetPackage: String? = null
 
     override fun onServiceConnected() { super.onServiceConnected(); windowManager = getSystemService(WINDOW_SERVICE) as WindowManager; targetPackages = selectedTargetPackages() }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         targetPackages = selectedTargetPackages()
         val pkg = event.packageName?.toString()
-        when {
-            pkg?.startsWith("com.coffeeincode.postoaki.") == true || pkg != null && pkg in targetPackages -> { if (!temporarilyHidden && android.provider.Settings.canDrawOverlays(this)) showFloatingButton() }
-            pkg == packageName -> Unit
-            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> { temporarilyHidden = false; hideFloatingButton() }
+        if (pkg == packageName) return
+        val inputMethods = (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+            .enabledInputMethodList.map { it.packageName }.toSet()
+        if (pkg != null && pkg in inputMethods) return
+        val isTarget = pkg?.startsWith(POSTOAKI_PACKAGE_PREFIX) == true || pkg != null && pkg in targetPackages
+        if (isTarget) {
+            activeTargetPackage = pkg
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) temporarilyHidden = false
+            if (!temporarilyHidden && android.provider.Settings.canDrawOverlays(this)) showFloatingButton()
+        } else if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            temporarilyHidden = false
+            activeTargetPackage = null
+            hideResultCard()
+            hideFloatingButton()
         }
     }
     override fun onInterrupt() = Unit
-    override fun onDestroy() { hideResultCard(); hideFloatingButton(); super.onDestroy() }
+    override fun onDestroy() { handler.removeCallbacksAndMessages(null); hideResultCard(); hideFloatingButton(); super.onDestroy() }
 
     private fun showFloatingButton() {
         if (floatingButton != null) return
         val view = LayoutInflater.from(this).inflate(R.layout.layout_floating_widget, null)
-        val params = WindowManager.LayoutParams(dp(56), dp(56), overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.END; x = dp(12); y = dp(180) }
+        val params = WindowManager.LayoutParams(dp(52), dp(52), overlayType(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.END; x = dp(16); y = dp(92) }
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragged = false; var longPressed = false; var longPress: Runnable? = null
         view.setOnTouchListener { _, event -> when (event.action) {
-            MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; startX=params.x; startY=params.y; dragged=false; longPressed=false; longPress=Runnable { longPressed=true; temporarilyHidden=true; hideFloatingButton() }.also { handler.postDelayed(it,650) }; true }
+            MotionEvent.ACTION_DOWN -> { downX=event.rawX; downY=event.rawY; startX=params.x; startY=params.y; dragged=false; longPressed=false; longPress=Runnable { longPressed=true; temporarilyHidden=true; hideFloatingButton(); handler.postDelayed({ temporarilyHidden=false; if(activeTargetPackage!=null && android.provider.Settings.canDrawOverlays(this)) showFloatingButton() },2000) }.also { handler.postDelayed(it,650) }; true }
             MotionEvent.ACTION_MOVE -> { val dx=(event.rawX-downX).toInt(); val dy=(event.rawY-downY).toInt(); if(abs(dx)>dp(6)||abs(dy)>dp(6)){dragged=true;longPress?.let(handler::removeCallbacks);params.x=(startX-dx).coerceAtLeast(0);params.y=(startY+dy).coerceAtLeast(0);runCatching{windowManager.updateViewLayout(view,params)}};true }
             MotionEvent.ACTION_UP -> { longPress?.let(handler::removeCallbacks); if(!dragged&&!longPressed) readScreenAndCalculate(); true }
             MotionEvent.ACTION_CANCEL -> {longPress?.let(handler::removeCallbacks);true}; else -> true
@@ -58,14 +73,29 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         floatingButton=view; runCatching { windowManager.addView(view,params) }.onFailure { floatingButton=null; Log.e(TAG,"Falha ao exibir widget",it) }
     }
     private fun hideFloatingButton(){floatingButton?.let{runCatching{windowManager.removeView(it)}};floatingButton=null}
-    private fun readScreenAndCalculate(){
-        val root=rootInActiveWindow
-        if(root==null){activePrices=FuelPrices();showResultCard("Não foi possível ler a tela. Digite os preços manualmente.");return}
-        val texts=mutableListOf<String>();collectTexts(root,texts);root.recycle();activePrices=ScreenParser.parse(texts)
-        Log.i(TAG,"Preços identificados: ${activePrices.allOptions()}")
-        showResultCard(if(activePrices.isEmpty()) "Não encontrei preços. Confira e edite manualmente." else null)
+    private fun readScreenAndCalculate() {
+        try {
+            val root = rootInActiveWindow
+            if (root == null) {
+                showResultCard("Não foi possível ler esta tela. Insira os preços manualmente.")
+                return
+            }
+            val texts = mutableListOf<String>()
+            try { collectTexts(root, texts) } finally { root.recycle() }
+            activePrices = ScreenParser.parse(texts)
+            Log.i(TAG, "Preços identificados: ${activePrices.allOptions()}")
+            showResultCard(if (activePrices.isEmpty()) "Não encontrei preços legíveis. Confira e insira manualmente." else null)
+        } catch (error: Exception) {
+            Log.e(TAG, "Falha ao ler preços da tela", error)
+            showResultCard("A leitura falhou. Você ainda pode informar os preços manualmente.")
+        }
+    }    private fun collectTexts(node:AccessibilityNodeInfo,out:MutableList<String>){
+        val text=node.text?.toString()?.trim().orEmpty();val description=node.contentDescription?.toString()?.trim().orEmpty()
+        val id=runCatching{node.viewIdResourceName}.getOrNull().orEmpty()
+        Log.d(PARSER_TAG,"node id=$id text=$text description=$description class=${node.className}")
+        if(text.isNotBlank())out+=text;if(description.isNotBlank())out+=description
+        for(i in 0 until node.childCount) node.getChild(i)?.let{collectTexts(it,out);it.recycle()}
     }
-    private fun collectTexts(node:AccessibilityNodeInfo,out:MutableList<String>){node.text?.toString()?.trim()?.takeIf{it.isNotBlank()}?.let(out::add);node.contentDescription?.toString()?.trim()?.takeIf{it.isNotBlank()}?.let(out::add);for(i in 0 until node.childCount) node.getChild(i)?.let{collectTexts(it,out);it.recycle()} }
 
     private fun showResultCard(message:String?){
         hideResultCard();val view=LayoutInflater.from(this).inflate(R.layout.layout_fuel_result,null)
@@ -79,23 +109,58 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         }
         render(prices,recommendation,message)
         view.findViewById<Button>(R.id.manualButton).setOnClickListener{manual.visibility=if(manual.visibility==View.VISIBLE)View.GONE else View.VISIBLE;resultTimeout?.let(handler::removeCallbacks)}
-        view.findViewById<Button>(R.id.closeResultButton).setOnClickListener{hideResultCard()}
+        view.findViewById<Button>(R.id.closeResultButton).setOnClickListener{hideResultCard();showFloatingButton()}
         view.findViewById<Button>(R.id.calculateManualButton).setOnClickListener{
-            activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput),readPrice(view,R.id.dieselInput),readPrice(view,R.id.otherInput)?.let{listOf(FuelOption("Outro",it))}.orEmpty())
+            activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput))
             render(prices,recommendation,null)
         }
-        val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.CENTER}
+        val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.BOTTOM or Gravity.END;x=dp(16);y=dp(92);softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN};resultParams=params
+        view.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_OUTSIDE && manual.visibility == View.VISIBLE) {
+                (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                    .hideSoftInputFromWindow(view.windowToken, 0)
+                manual.visibility = View.GONE
+                params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                runCatching { windowManager.updateViewLayout(view, params) }
+            }
+            false
+        }
+        if (activePrices.ethanol != null) view.findViewById<EditText>(R.id.ethanolInput).setText(activePrices.ethanol.toString())
+        if (activePrices.regular != null) view.findViewById<EditText>(R.id.regularInput).setText(activePrices.regular.toString())
+        if (activePrices.premium != null) view.findViewById<EditText>(R.id.premiumInput).setText(activePrices.premium.toString())
+        val manualButton=view.findViewById<Button>(R.id.manualButton)
+        manualButton.setOnClickListener {
+            val opening=manual.visibility!=View.VISIBLE
+            manual.visibility=if(opening)View.VISIBLE else View.GONE
+            if(opening){ manualButton.text="Aplicar preços";params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv();runCatching{windowManager.updateViewLayout(view,params)};resultTimeout?.let(handler::removeCallbacks) }
+            else { activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput));render(prices,recommendation,null) }
+        }
+        view.findViewById<Button>(R.id.calculateManualButton).setOnClickListener {
+            activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput))
+            manual.visibility=View.GONE;manualButton.text="Editar preços";params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;runCatching{windowManager.updateViewLayout(view,params)};render(prices,recommendation,null)
+        }
         resultCard=view;runCatching{windowManager.addView(view,params)}.onFailure{resultCard=null;Log.e(TAG,"Falha ao exibir resultado",it)}
         resultTimeout=Runnable{hideResultCard()}.also{handler.postDelayed(it,RESULT_TIMEOUT_MS)}
     }
     private fun readPrice(view:View,id:Int)=view.findViewById<EditText>(id).text.toString().trim().replace(',','.').toDoubleOrNull()
-    private fun render(prices:TextView,recommendation:TextView,message:String?){prices.text=activePrices.allOptions().joinToString("\n"){"${it.name}: ${formatPrice(it.price)}"}.ifBlank{"Nenhum preço identificado"};val result=selectedVehicle?.let{FuelCalculator.recommend(activePrices,it)};recommendation.text=message?:result?.message?:"Cadastre ou selecione um veículo para comparar pelo consumo informado."}
-    private fun hideResultCard(){resultTimeout?.let(handler::removeCallbacks);resultTimeout=null;resultCard?.let{runCatching{windowManager.removeView(it)}};resultCard=null}
+    private fun render(prices:TextView,recommendation:TextView,message:String?){
+        prices.text=activePrices.allOptions().joinToString("  |  "){ "${it.name}: ${formatPrice(it.price)}" }.ifBlank{"Nenhum preço identificado"}
+        val vehicle=selectedVehicle
+        val result=vehicle?.let{FuelCalculator.recommend(activePrices,it)}
+        recommendation.text=message?:result?.fuel?:"Selecione um veículo"
+        recommendation.setTextColor(getColor(if(result?.fuel?.contains("ETANOL")==true) R.color.etanolAccent else R.color.gasolinaAccent))
+        viewResultTitle(recommendation,message,result)
+    }
+    private fun viewResultTitle(recommendation:TextView,message:String?,result:FuelRecommendation?){
+        val title=result?.message.orEmpty()
+        resultCard?.findViewById<TextView>(R.id.resultTitle)?.text=message?:title
+    }
+    private fun hideResultCard(){resultTimeout?.let(handler::removeCallbacks);resultTimeout=null;resultCard?.let{runCatching{windowManager.removeView(it)}};resultCard=null;resultParams=null}
     private fun formatPrice(value:Double)=String.format(Locale("pt","BR"),"R$ %.2f",value)
     private fun selectedTargetPackages()=getSharedPreferences(PREFERENCES,MODE_PRIVATE).getStringSet(TARGET_PACKAGES_KEY,emptySet()).orEmpty().toSet()
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     private fun overlayType()=if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-    companion object{const val PREFERENCES="fuel_float_preferences";const val TARGET_PACKAGE_KEY="target_package_name";const val TARGET_PACKAGES_KEY="target_package_names";const val POSTOAKI_PACKAGE_PREFIX="com.coffeeincode.postoaki.";private const val TAG="FUEL_PARSER";private const val RESULT_TIMEOUT_MS=8000L}
+    companion object{const val PREFERENCES="fuel_float_preferences";const val TARGET_PACKAGE_KEY="target_package_name";const val TARGET_PACKAGES_KEY="target_package_names";const val POSTOAKI_PACKAGE_PREFIX="com.coffeeincode.postoaki.";private const val TAG="FUEL_PARSER";private const val PARSER_TAG="TANQUE_CERTO_PARSER";private const val RESULT_TIMEOUT_MS=8000L}
 }
 
 data class FuelOption(val name:String,val price:Double,val kind:FuelKind=FuelKind.OTHER)
@@ -118,9 +183,23 @@ class VehicleStore(context:Context){
 }
 object FuelCalculator{
     fun recommend(prices:FuelPrices,vehicle:Vehicle):FuelRecommendation{
-        val options=prices.allOptions().mapNotNull{o->val consumption=when(o.kind){FuelKind.ETHANOL->vehicle.ethanolKmPerLiter.takeIf{vehicle.acceptsEthanol};FuelKind.GASOLINE->vehicle.gasolineKmPerLiter;FuelKind.DIESEL->vehicle.dieselKmPerLiter;FuelKind.OTHER->null};consumption?.takeIf{it>0}?.let{o to it}}
-        if(options.isEmpty())return FuelRecommendation("","Sem preços compatíveis com ${vehicle.name}. Confira os combustíveis e consumos cadastrados.")
-        val (best,consumption)=options.minBy{it.first.price/it.second};return FuelRecommendation(best.name.uppercase(Locale.ROOT),String.format(Locale("pt","BR"),"Para %s, %s tem menor custo: R$ %.3f por km (consumo %.1f km/L).",vehicle.name,best.name,best.price/consumption,consumption))
+        val gas=vehicle.gasolineKmPerLiter?.takeIf{it>0};val ethanol=vehicle.ethanolKmPerLiter?.takeIf{it>0 && vehicle.acceptsEthanol}
+        if(gas==null && ethanol==null)return FuelRecommendation("","Sem consumo válido cadastrado para ${vehicle.name}.")
+        val regular=prices.regular;val premium=prices.premium
+        val gasolineReference = regular ?: premium
+        val ethanolWins=ethanol!=null&&gas!=null&&prices.ethanol!=null&&gasolineReference!=null&&prices.ethanol < gasolineReference*(ethanol/gas)
+        if(ethanolWins){
+            val reference = gasolineReference!!
+            val saving=reference*(ethanol!!/gas!!)-prices.ethanol!!
+            return FuelRecommendation("ETANOL COMPENSA",String.format(Locale("pt","BR"),"Etanol a %.1f%% da gasolina • Economia de R$ %.2f/L",prices.ethanol!!/reference*100,saving))
+        }
+        if(regular!=null){
+            val selected=if(premium!=null&&premium-regular<=0.15) "GASOLINA ADITIVADA" else "GASOLINA COMUM"
+            return FuelRecommendation(selected,if(premium!=null&&selected.contains("ADITIVADA"))"Aditivada por até R$ 0,15/L a mais" else "Melhor custo por quilômetro para o consumo informado")
+        }
+        if(prices.ethanol!=null&&ethanol!=null)return FuelRecommendation("ETANOL", "Preço de gasolina não identificado; revise os valores capturados.")
+        if(premium!=null)return FuelRecommendation("GASOLINA ADITIVADA","Preço da gasolina comum não identificado; revise os valores capturados.")
+        return FuelRecommendation("","Preços insuficientes para comparar com segurança.")
     }
 }
 object ScreenParser{

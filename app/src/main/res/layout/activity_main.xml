@@ -1,16 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="FuelFloat" android:textSize="30sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Assistente flutuante para comparar preços de combustível." android:textSize="16sp" />
-        <TextView android:id="@+id/overlayStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="28dp" android:text="Sobreposição: verificando…" android:textSize="16sp" />
-        <Button android:id="@+id/overlayButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ativar sobreposição" />
-        <TextView android:id="@+id/accessibilityStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Acessibilidade: verificando…" android:textSize="16sp" />
-        <Button android:id="@+id/accessibilityButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Abrir acessibilidade" />
-        <TextView android:id="@+id/selectedAppsStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="Apps selecionados: nenhum" android:textStyle="bold" />
-        <Button android:id="@+id/selectAppsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Selecionar apps" />
-        <Button android:id="@+id/manageCarsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Cadastrar e gerenciar veículos" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:text="Ative as duas permissões para usar o botão flutuante. O serviço só lê a tela quando você toca no botão." android:textSize="14sp" />
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/background" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:gravity="center_vertical" android:orientation="horizontal" android:paddingBottom="16dp">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp" android:background="@drawable/floating_button_background" android:padding="9dp" android:src="@drawable/ic_local_fuel" android:tint="@color/primary" android:contentDescription="TanqueCerto" />
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="12dp" android:layout_weight="1" android:text="TanqueCerto" android:textColor="@color/textPrimary" android:textSize="20sp" android:textStyle="bold" />
+            <com.google.android.material.chip.Chip android:id="@+id/serviceStatus" style="@style/Widget.Material3.Chip.Assist" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Serviço" android:textColor="@color/textSecondary" app:chipBackgroundColor="@color/surfaceContainerHigh" app:chipStrokeColor="@color/outlineVariant" app:chipStrokeWidth="1dp" />
+        </LinearLayout>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="16dp" app:cardBackgroundColor="@color/surfaceContainer" app:cardCornerRadius="16dp" app:strokeColor="@color/outlineVariant" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:padding="16dp">
+                <FrameLayout android:layout_width="110dp" android:layout_height="75dp" android:background="@drawable/car_image_placeholder" android:clipToOutline="true">
+                    <ImageView android:id="@+id/vehicleImage" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="Foto do veículo" android:scaleType="centerCrop" android:src="@drawable/ic_directions_car" android:clipToOutline="true" />
+                </FrameLayout>
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:id="@+id/vehicleTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Cadastre seu veículo" android:textColor="@color/textPrimary" android:textSize="17sp" android:textStyle="bold" />
+                    <TextView android:id="@+id/vehicleSubtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Consumo calibrado pelo Inmetro" android:textColor="@color/textSecondary" android:textSize="12sp" />
+                    <com.google.android.material.chip.Chip android:id="@+id/cutoffBadge" style="@style/Widget.Material3.Chip.Assist" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Corte Etanol: —" android:textColor="@color/onPrimary" app:chipBackgroundColor="@color/primary" />
+                    <TextView android:id="@+id/inmetroReference" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp" android:text="Inmetro: selecione um veículo" android:textColor="@color/textSecondary" android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" app:cardBackgroundColor="@color/surfaceContainer" app:cardCornerRadius="16dp" app:strokeColor="@color/outlineVariant" app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Veículo e calibragem" android:textColor="@color/textPrimary" android:textSize="17sp" android:textStyle="bold" />
+                <GridLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:columnCount="2" android:useDefaultMargins="true">
+                    <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:hint="Marca">
+                        <AutoCompleteTextView android:id="@+id/brandInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:hint="Modelo">
+                        <AutoCompleteTextView android:id="@+id/modelInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:hint="Ano">
+                        <AutoCompleteTextView android:id="@+id/yearInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" android:hint="Versão">
+                        <AutoCompleteTextView android:id="@+id/versionInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </GridLayout>
+                <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/cycleToggle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" app:checkedButton="@id/cycleCity" app:selectionRequired="true" app:singleSelection="true">
+                    <com.google.android.material.button.MaterialButton android:id="@+id/cycleCity" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cidade" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/cycleMixed" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Misto" />
+                    <com.google.android.material.button.MaterialButton android:id="@+id/cycleRoad" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Estrada" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+                    <com.google.android.material.textfield.TextInputLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:layout_weight="1" android:hint="Gasolina (km/l)" app:boxBackgroundMode="outline" app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp" app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp" app:startIconDrawable="@android:drawable/ic_menu_compass">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/gasolineConsumption" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="numberDecimal" android:fontFeatureSettings="tnum" android:textColor="@color/textPrimary" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.textfield.TextInputLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:hint="Etanol (km/l)" app:boxBackgroundMode="outline" app:boxCornerRadiusTopStart="12dp" app:boxCornerRadiusTopEnd="12dp" app:boxCornerRadiusBottomStart="12dp" app:boxCornerRadiusBottomEnd="12dp" app:startIconDrawable="@android:drawable/ic_menu_directions">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/ethanolConsumption" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="numberDecimal" android:fontFeatureSettings="tnum" android:textColor="@color/textPrimary" />
+                    </com.google.android.material.textfield.TextInputLayout>
+                </LinearLayout>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="Valores preenchidos pelo Inmetro. Edite para calibrar com sua média real." android:textColor="@color/textSecondary" android:textSize="12sp" />
+                <TextView android:id="@+id/selectedAppsStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:text="Prefixo monitorado: com.coffeeincode.postoaki." android:textColor="@color/textSecondary" android:textSize="12sp" />
+                <Button android:id="@+id/selectAppsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Selecionar outros apps" />
+                <Button android:id="@+id/manageCarsButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Gerenciar veículos" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:gravity="center" android:orientation="horizontal">
+            <com.google.android.material.button.MaterialButton android:id="@+id/accessibilityButton" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginEnd="6dp" android:layout_weight="1" android:text="Acessibilidade: …" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/overlayButton" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_weight="1" android:text="Sobreposição: …" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

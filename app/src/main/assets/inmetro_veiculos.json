@@ -1,5 +1,45 @@
 [
     {
+        "marca":  "Hyundai",
+        "modelo":  "HB20X",
+        "ano":  "2021",
+        "versao":  "1.6 16V Flex Aut. • 2021/2022",
+        "etanol_cidade":  7.7,
+        "etanol_estrada":  8.5,
+        "gasolina_cidade":  10.9,
+        "gasolina_estrada":  12.5
+    },
+    {
+        "marca":  "Chevrolet",
+        "modelo":  "Onix",
+        "ano":  "2022",
+        "versao":  "1.0 Flex Manual",
+        "etanol_cidade":  9.4,
+        "etanol_estrada":  11.6,
+        "gasolina_cidade":  13.3,
+        "gasolina_estrada":  16.6
+    },
+    {
+        "marca":  "Fiat",
+        "modelo":  "Argo",
+        "ano":  "2022",
+        "versao":  "1.0 Flex Manual",
+        "etanol_cidade":  9.3,
+        "etanol_estrada":  10.3,
+        "gasolina_cidade":  13.2,
+        "gasolina_estrada":  14.7
+    },
+    {
+        "marca":  "Volkswagen",
+        "modelo":  "Polo",
+        "ano":  "2022",
+        "versao":  "1.0 MPI Flex Manual",
+        "etanol_cidade":  9.1,
+        "etanol_estrada":  10.5,
+        "gasolina_cidade":  13.1,
+        "gasolina_estrada":  15.3
+    },
+    {
         "marca":  "AUDI",
         "modelo":  "A3",
         "ano":  "2015",

@@ -1,0 +1,14 @@
+<resources>
+    <color name="background">#141619</color>
+    <color name="surfaceContainer">#1E2228</color>
+    <color name="surfaceContainerHigh">#282D35</color>
+    <color name="outlineVariant">#374151</color>
+    <color name="primary">#6EE7B7</color>
+    <color name="etanolAccent">#6EE7B7</color>
+    <color name="onPrimary">#064E3B</color>
+    <color name="secondary">#FBBF24</color>
+    <color name="gasolinaAccent">#FBBF24</color>
+    <color name="error">#F87171</color>
+    <color name="textPrimary">#F3F4F6</color>
+    <color name="textSecondary">#9CA3AF</color>
+</resources>

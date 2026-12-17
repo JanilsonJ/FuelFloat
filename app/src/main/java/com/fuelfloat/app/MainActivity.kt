@@ -24,7 +24,18 @@ import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.AutoCompleteTextView
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.util.Log
+import coil.load
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlin.concurrent.thread
 import com.fuelfloat.app.databinding.ActivityMainBinding
+import androidx.core.view.WindowCompat
 import java.util.Locale
 import java.util.UUID
 
@@ -34,6 +45,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         repository = InmetroRepository(this)
@@ -43,10 +55,144 @@ class MainActivity : Activity() {
         binding.accessibilityButton.setOnClickListener { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         binding.selectAppsButton.setOnClickListener { showAppPicker() }
         binding.manageCarsButton.setOnClickListener { showCarsDialog() }
-        updateSelectedApps()
+        setupVehicleSelectors()
+        binding.root.setOnTouchListener { _, event ->
+            if (event.action == android.view.MotionEvent.ACTION_DOWN) {
+                val focused = currentFocus
+                if (focused === binding.gasolineConsumption || focused === binding.ethanolConsumption) {
+                    val location = IntArray(2)
+                    focused.getLocationOnScreen(location)
+                    if (event.rawX < location[0] || event.rawX > location[0] + focused.width || event.rawY < location[1] || event.rawY > location[1] + focused.height) {
+                        focused.clearFocus()
+                        (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(focused.windowToken, 0)
+                    }
+                }
+            }
+            false
+        }
     }
 
     override fun onResume() { super.onResume(); updateStatuses(); updateSelectedApps() }
+
+    private fun setupVehicleSelectors() {
+        val prefs = getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE)
+        val brand = binding.brandInput; val model = binding.modelInput; val year = binding.yearInput; val version = binding.versionInput
+        fun setOptions(view: AutoCompleteTextView, values: List<String>, onSelect: (String) -> Unit) {
+            view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, values))
+            view.setOnItemClickListener { _, _, position, _ -> values.getOrNull(position)?.let(onSelect) }
+        }
+        fun fillVersions(make: String, modelName: String, modelYear: String) {
+            val versions = repository.versoes(make, modelName, modelYear)
+            setOptions(version, versions.map { it.versao }) { selected ->
+                val car = versions.firstOrNull { it.versao == selected } ?: return@setOptions
+                applyVehicle(car)
+            }
+        }
+        fun fillYears(make: String, modelName: String) {
+            val years = repository.anos(make, modelName)
+            setOptions(year, years) { fillVersions(make, modelName, it) }
+        }
+        setOptions(brand, repository.marcas()) { make ->
+            setOptions(model, repository.modelos(make)) { modelName -> fillYears(make, modelName) }
+        }
+        val savedName = prefs.getString("selected_pbev_vehicle", null)
+        val initial = repository.all().firstOrNull { it.displayName() == savedName }
+            ?: repository.all().firstOrNull { it.marca.equals("Hyundai", true) && it.modelo.contains("HB20X", true) && it.ano == "2021" }
+            ?: repository.all().firstOrNull()
+        if (initial != null) {
+            brand.setText(initial.marca, false); setOptions(model, repository.modelos(initial.marca)) { fillYears(initial.marca, it) }
+            model.setText(initial.modelo, false); setOptions(year, repository.anos(initial.marca, initial.modelo)) { fillVersions(initial.marca, initial.modelo, it) }
+            year.setText(initial.ano, false); fillVersions(initial.marca, initial.modelo, initial.ano); version.setText(initial.versao, false)
+            applyVehicle(initial)
+        }
+        binding.cycleToggle.addOnButtonCheckedListener { _, checkedId, checked ->
+            if (checked) {
+                val vehicle = selectedPbevVehicle ?: return@addOnButtonCheckedListener
+                val consumption = when (checkedId) {
+                    R.id.cycleRoad -> vehicle.gasolina_estrada to vehicle.etanol_estrada
+                    R.id.cycleMixed -> ((vehicle.gasolina_cidade + vehicle.gasolina_estrada) / 2) to ((vehicle.etanol_cidade + vehicle.etanol_estrada) / 2)
+                    else -> vehicle.gasolina_cidade to vehicle.etanol_cidade
+                }
+                binding.gasolineConsumption.setText(formatNumber(consumption.first)); binding.ethanolConsumption.setText(formatNumber(consumption.second))
+                persistConsumption()
+            }
+        }
+        val watcher = object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { persistConsumption(); renderVehicleSummary() }
+            override fun afterTextChanged(s: android.text.Editable?) = Unit
+        }
+        binding.gasolineConsumption.addTextChangedListener(watcher); binding.ethanolConsumption.addTextChangedListener(watcher)
+    }
+
+    private var selectedPbevVehicle: VehicleData? = null
+    private var imageRequestId = 0
+    private var lastImageQuery: String? = null
+    private fun applyVehicle(data: VehicleData) {
+        selectedPbevVehicle = data
+        getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE).edit()
+            .putString("selected_pbev_vehicle", data.displayName()).apply()
+        val car = Vehicle("pbev-${data.marca}-${data.modelo}-${data.ano}-${data.versao}".hashCode().toString(), data.displayName(), data.gasolina_cidade, data.etanol_cidade, null, true)
+        VehicleStore(this).save(car)
+        val cycle = when (binding.cycleToggle.checkedButtonId) { R.id.cycleRoad -> data.gasolina_estrada to data.etanol_estrada; R.id.cycleMixed -> ((data.gasolina_cidade+data.gasolina_estrada)/2) to ((data.etanol_cidade+data.etanol_estrada)/2); else -> data.gasolina_cidade to data.etanol_cidade }
+        binding.gasolineConsumption.setText(formatNumber(cycle.first)); binding.ethanolConsumption.setText(formatNumber(cycle.second))
+        persistConsumption(); renderVehicleSummary()
+    }
+    private fun persistConsumption() {
+        val gas = parseConsumption(binding.gasolineConsumption.text?.toString().orEmpty())
+        val ethanol = parseConsumption(binding.ethanolConsumption.text?.toString().orEmpty())
+        getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE).edit().apply {
+            if (gas != null) putString("consumoGasolina", gas.toString())
+            if (ethanol != null) putString("consumoEtanol", ethanol.toString())
+            if (gas != null && ethanol != null && gas > 0) putString("fatorVeiculo", (ethanol / gas).toString())
+        }.apply()
+        VehicleStore(this).getSelectedVehicle()?.let { old ->
+            if (gas != null || ethanol != null) VehicleStore(this).save(old.copy(gasolineKmPerLiter=gas ?: old.gasolineKmPerLiter, ethanolKmPerLiter=ethanol ?: old.ethanolKmPerLiter))
+        }
+    }
+    private fun renderVehicleSummary() {
+        val selected = selectedPbevVehicle ?: return
+        val gas = parseConsumption(binding.gasolineConsumption.text?.toString().orEmpty()) ?: selected.gasolina_cidade
+        val ethanol = parseConsumption(binding.ethanolConsumption.text?.toString().orEmpty()) ?: selected.etanol_cidade
+        binding.vehicleTitle.text = "${selected.marca} ${selected.modelo}"
+        binding.vehicleSubtitle.text = "${selected.versao} • ${selected.ano}"
+        binding.cutoffBadge.text = "Corte Etanol: ${String.format(Locale("pt", "BR"), "%.1f%%", ethanol / gas * 100)}"
+        binding.inmetroReference.text = "Inmetro: ${formatNumber(selected.etanol_cidade)} km/l (E) • ${formatNumber(selected.gasolina_cidade)} km/l (G)"
+        val imageQuery = "${selected.marca} ${selected.modelo}"
+        if (lastImageQuery != imageQuery) {
+            lastImageQuery = imageQuery
+            loadVehicleImage(imageQuery)
+        }
+    }
+
+    private fun loadVehicleImage(query: String) {
+        val requestId = ++imageRequestId
+        val prefs = getSharedPreferences("vehicle_image_cache", MODE_PRIVATE)
+        val key = query.lowercase(Locale.ROOT).hashCode().toString()
+        val cached = prefs.getString(key, null)
+        if (cached != null) {
+            binding.vehicleImage.load(cached) { placeholder(ColorDrawable(Color.TRANSPARENT)); error(ColorDrawable(Color.TRANSPARENT)) }
+            return
+        }
+        thread(name = "wikimedia-image-search") {
+            val imageUrl = runCatching {
+                val search = URLEncoder.encode(query, "UTF-8")
+                val connection = (URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=440&format=json").openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000; readTimeout = 5000; setRequestProperty("User-Agent", "TanqueCerto/1.0 (personal Android app)")
+                }
+                val json = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
+                connection.disconnect()
+                val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: return@runCatching null
+                val page = pages.keys().asSequence().mapNotNull(pages::optJSONObject).firstOrNull() ?: return@runCatching null
+                page.optJSONArray("imageinfo")?.optJSONObject(0)?.optString("thumburl")?.takeIf(String::isNotBlank)
+            }.onFailure { Log.w("TANQUE_CERTO_IMAGE", "Busca Wikimedia indisponível", it) }.getOrNull()
+            runOnUiThread {
+                if (requestId != imageRequestId || imageUrl == null) return@runOnUiThread
+                prefs.edit().putString(key, imageUrl).apply()
+                binding.vehicleImage.load(imageUrl) { placeholder(ColorDrawable(Color.TRANSPARENT)); error(ColorDrawable(Color.TRANSPARENT)) }
+            }
+        }
+    }
 
     private fun showAppPicker() {
         val apps = queryLaunchableApps(); if (apps.isEmpty()) return
@@ -252,14 +398,15 @@ class MainActivity : Activity() {
 
     private fun updateStatuses() {
         val overlayEnabled = Settings.canDrawOverlays(this)
-        binding.overlayStatus.text = "Sobreposição: ${if (overlayEnabled) "ativa" else "inativa"}"
-        binding.overlayButton.isEnabled = !overlayEnabled
+        binding.overlayButton.text = if (overlayEnabled) "Sobreposição ativa" else "Ativar sobreposição"
         val manager = getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager
         val enabled = manager.getEnabledAccessibilityServiceList(-1).any { info -> info.resolveInfo.serviceInfo.let {
             ComponentName(it.packageName, it.name) == ComponentName(this, FuelCalculatorAccessibilityService::class.java)
         } }
-        binding.accessibilityStatus.text = "Acessibilidade: ${if (enabled) "ativa" else "inativa"}"
-        binding.accessibilityButton.isEnabled = !enabled
+        binding.accessibilityButton.text = if (enabled) "Acessibilidade ativa" else "Ativar acessibilidade"
+        binding.serviceStatus.text = if (enabled && overlayEnabled) "Serviço Ativo" else "Ativar Permissões"
+        binding.serviceStatus.setTextColor(getColor(if (enabled && overlayEnabled) R.color.primary else R.color.error))
+        binding.serviceStatus.setOnClickListener { if (!overlayEnabled) binding.overlayButton.performClick() else if (!enabled) binding.accessibilityButton.performClick() }
     }
 
     private data class InstalledApp(val packageName: String, val label: String)
