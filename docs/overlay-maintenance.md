@@ -1,22 +1,19 @@
-# Overlay maintenance notes
+# Manutenção das sobreposições
 
-The result overlay is inflated by `FuelCalculatorAccessibilityService`, which is not an
-Activity and does not inherit the app's Activity theme. Inflate Material widgets with an
-explicit `ContextThemeWrapper` using `R.style.Theme_TanqueCerto`; otherwise Material theme
-enforcement can throw while the result layout is inflated.
+`FuelCalculatorAccessibilityService` é o adaptador Android para eventos de acessibilidade e `WindowManager`. O cálculo e parsing pertencem a `FuelDomain.kt`; mantenha decisões de negócio fora do serviço.
 
-The result overlay is defined in `app/src/main/res/layout/layout_fuel_result.xml` and wired
-in `FuelCalculatorAccessibilityService.showResultCard()`. Keep these in sync when changing
-the overlay:
+## Layout e tema
 
-- Match each `findViewById<T>()` type to the actual XML widget. For example, a `<TextView>`
-  must not be retrieved as `Button`, and an `<ImageButton>` must be retrieved as
-  `ImageButton` (or a compatible superclass).
-- Only look up IDs that exist in the current layout. Removed or renamed controls must have
-  their Kotlin listeners and lookups updated in the same change.
-- Recheck the complete overlay setup path after layout changes, including manual price
-  editing and close behavior. A cast or missing-view failure during `showResultCard()` can
-  escape the read-error handler and crash the accessibility service process.
-- Build with `.\gradlew.bat assembleDebug`. For overlay changes, install the APK and verify
-  the card on a device with overlay and accessibility permissions enabled; an install may
-  require re-enabling the accessibility service before the widget appears.
+O serviço não é uma Activity. Infle `layout_fuel_result.xml` com `ContextThemeWrapper` e `R.style.Theme_TanqueCerto` para aplicar o tema Material. Ao modificar o layout, confira os IDs e tipos usados em `showResultCard()`, inclusive a edição manual de preços, seleção do veículo e fechamento.
+
+## Ciclo de vida e permissões
+
+- Verifique permissão de sobreposição antes de adicionar views e trate falhas do `WindowManager`.
+- Remova callbacks e views em `onDestroy()` e ao sair do app monitorado.
+- A árvore de acessibilidade só deve ser percorrida depois da ação explícita no widget. Recicle cada nó filho obtido e a raiz conforme o ciclo de vida Android.
+- Não registre nomes, textos de tela ou dados pessoais. `FUEL_PARSER` é reservado a diagnósticos locais.
+- Para conferir comportamento visual, instale o APK em aparelho/emulador com acessibilidade e sobreposição autorizadas.
+
+## Validação
+
+Execute `.\gradlew.bat testDebugUnitTest` para regras puras e `.\gradlew.bat assembleDebug` para validar integração Android. Mudanças de layout e permissões ainda precisam de conferência em dispositivo.

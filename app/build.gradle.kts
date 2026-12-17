@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.fuelfloat.app"
+    namespace = "com.tanquecerto.app"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.fuelfloat.app"
+        applicationId = "com.tanquecerto.app"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -21,7 +21,8 @@ android {
 
     dependencies {
         implementation("com.google.android.material:material:1.12.0")
-        implementation("io.coil-kt:coil:2.7.0")
+
+        testImplementation("junit:junit:4.13.2")
     }
 
     compileOptions {

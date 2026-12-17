@@ -1,4 +1,4 @@
-package com.fuelfloat.app
+package com.tanquecerto.app
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -25,16 +25,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import android.widget.AutoCompleteTextView
-import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
-import android.util.Log
-import coil.load
-import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
-import kotlin.concurrent.thread
-import com.fuelfloat.app.databinding.ActivityMainBinding
+import com.tanquecerto.app.databinding.ActivityMainBinding
 import androidx.core.view.WindowCompat
 import java.util.Locale
 import java.util.UUID
@@ -126,8 +117,6 @@ class MainActivity : Activity() {
     }
 
     private var selectedPbevVehicle: VehicleData? = null
-    private var imageRequestId = 0
-    private var lastImageQuery: String? = null
     private fun applyVehicle(data: VehicleData) {
         selectedPbevVehicle = data
         getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE).edit()
@@ -158,40 +147,6 @@ class MainActivity : Activity() {
         binding.vehicleSubtitle.text = "${selected.versao} • ${selected.ano}"
         binding.cutoffBadge.text = "Corte Etanol: ${String.format(Locale("pt", "BR"), "%.1f%%", ethanol / gas * 100)}"
         binding.inmetroReference.text = "Inmetro: ${formatNumber(selected.etanol_cidade)} km/l (E) • ${formatNumber(selected.gasolina_cidade)} km/l (G)"
-        val imageQuery = "${selected.marca} ${selected.modelo}"
-        if (lastImageQuery != imageQuery) {
-            lastImageQuery = imageQuery
-            loadVehicleImage(imageQuery)
-        }
-    }
-
-    private fun loadVehicleImage(query: String) {
-        val requestId = ++imageRequestId
-        val prefs = getSharedPreferences("vehicle_image_cache", MODE_PRIVATE)
-        val key = query.lowercase(Locale.ROOT).hashCode().toString()
-        val cached = prefs.getString(key, null)
-        if (cached != null) {
-            binding.vehicleImage.load(cached) { placeholder(ColorDrawable(Color.TRANSPARENT)); error(ColorDrawable(Color.TRANSPARENT)) }
-            return
-        }
-        thread(name = "wikimedia-image-search") {
-            val imageUrl = runCatching {
-                val search = URLEncoder.encode(query, "UTF-8")
-                val connection = (URL("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=$search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=440&format=json").openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000; readTimeout = 5000; setRequestProperty("User-Agent", "TanqueCerto/1.0 (personal Android app)")
-                }
-                val json = connection.inputStream.bufferedReader().use { JSONObject(it.readText()) }
-                connection.disconnect()
-                val pages = json.optJSONObject("query")?.optJSONObject("pages") ?: return@runCatching null
-                val page = pages.keys().asSequence().mapNotNull(pages::optJSONObject).firstOrNull() ?: return@runCatching null
-                page.optJSONArray("imageinfo")?.optJSONObject(0)?.optString("thumburl")?.takeIf(String::isNotBlank)
-            }.onFailure { Log.w("TANQUE_CERTO_IMAGE", "Busca Wikimedia indisponível", it) }.getOrNull()
-            runOnUiThread {
-                if (requestId != imageRequestId || imageUrl == null) return@runOnUiThread
-                prefs.edit().putString(key, imageUrl).apply()
-                binding.vehicleImage.load(imageUrl) { placeholder(ColorDrawable(Color.TRANSPARENT)); error(ColorDrawable(Color.TRANSPARENT)) }
-            }
-        }
     }
 
     private fun showAppPicker() {
@@ -393,8 +348,8 @@ class MainActivity : Activity() {
     }
 
     private fun getVehicleById(id: String) = VehicleStore(this).getVehicles().firstOrNull { it.id == id }
-    private fun parseConsumption(value: String) = value.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
-    private fun formatNumber(value: Double) = String.format(Locale.US, "%.2f", value).trimEnd('0').trimEnd('.')
+    private fun parseConsumption(value: String) = com.tanquecerto.app.parseConsumption(value)
+    private fun formatNumber(value: Double) = formatConsumption(value)
 
     private fun updateStatuses() {
         val overlayEnabled = Settings.canDrawOverlays(this)

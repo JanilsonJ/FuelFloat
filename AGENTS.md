@@ -2,7 +2,7 @@
 
 ## Project Structure & Module Organization
 
-FuelFloat is a native Android app written in Kotlin. App code lives in `app/src/main/java/com/fuelfloat/app/`: `MainActivity.kt` handles setup and target app selection; `FuelCalculatorAccessibilityService.kt` contains overlay behavior, screen parsing, and fuel comparison. Android resources are under `app/src/main/res/` (`layout/`, `drawable/`, `values/`, and `xml/`). The manifest is `app/src/main/AndroidManifest.xml`. Gradle configuration is in the root and `app/` Kotlin DSL files. There are currently no test sources.
+TanqueCerto is a native Android app written in Kotlin. App code lives in `app/src/main/java/com/tanquecerto/app/`: `MainActivity.kt` handles setup and target app selection; `FuelCalculatorAccessibilityService.kt` contains overlay behavior and accessibility integration. Android resources are under `app/src/main/res/` (`layout/`, `drawable/`, `values/`, and `xml/`). The manifest is `app/src/main/AndroidManifest.xml`. Gradle configuration is in the root and `app/` Kotlin DSL files. JVM tests live in `app/src/test/java/com/tanquecerto/app/`.
 
 ## Build, Test, and Development Commands
 
@@ -19,11 +19,11 @@ Use Kotlin and Android XML views; keep UI in XML layouts and service/platform in
 
 ## Testing Guidelines
 
-No test framework or test files are currently configured. For changes to parsing or recommendation logic, add focused JVM tests under `app/src/test/java/com/fuelfloat/app/` and run `testDebugUnitTest`. For overlay, accessibility, or layout changes, build with `assembleDebug` and verify on an Android device with the required permissions enabled.
+For changes to parsing or recommendation logic, add focused JVM tests under `app/src/test/java/com/tanquecerto/app/` and run `testDebugUnitTest`. For overlay, accessibility, or layout changes, build with `assembleDebug` and verify on an Android device with the required permissions enabled.
 
 ## Commit & Pull Request Guidelines
 
-The existing history uses a conventional type prefix, such as `feat: inicia primeira versao do FuelFloat`. Continue with concise messages like `fix: corrige leitura de preços decimais` or `feat: permite selecionar apps monitorados`. Pull requests should explain the behavior change, note device or permission requirements, list build/test commands run, and include screenshots for visible UI changes.
+The existing history uses a conventional type prefix. Continue with concise messages like `fix: corrige leitura de preços decimais` or `feat: permite selecionar apps monitorados`. Pull requests should explain the behavior change, note device or permission requirements, list build/test commands run, and include screenshots for visible UI changes.
 
 ## Security & Configuration Tips
 

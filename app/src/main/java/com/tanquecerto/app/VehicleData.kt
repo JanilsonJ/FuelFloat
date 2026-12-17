@@ -1,4 +1,4 @@
-package com.fuelfloat.app
+package com.tanquecerto.app
 
 /** Consumos PBEV em km/l para cada combustível e ciclo. */
 data class VehicleData(

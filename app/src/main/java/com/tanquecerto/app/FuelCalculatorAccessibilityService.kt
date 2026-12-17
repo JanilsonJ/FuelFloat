@@ -1,4 +1,4 @@
-package com.fuelfloat.app
+package com.tanquecerto.app
 
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
@@ -92,8 +92,6 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         }
     }    private fun collectTexts(node:AccessibilityNodeInfo,out:MutableList<String>){
         val text=node.text?.toString()?.trim().orEmpty();val description=node.contentDescription?.toString()?.trim().orEmpty()
-        val id=runCatching{node.viewIdResourceName}.getOrNull().orEmpty()
-        Log.d(PARSER_TAG,"node id=$id text=$text description=$description class=${node.className}")
         if(text.isNotBlank())out+=text;if(description.isNotBlank())out+=description
         for(i in 0 until node.childCount) node.getChild(i)?.let{collectTexts(it,out);it.recycle()}
     }
@@ -106,7 +104,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         val view=LayoutInflater.from(themedContext).inflate(R.layout.layout_fuel_result,null)
         val prices=view.findViewById<TextView>(R.id.capturedPrices);val recommendation=view.findViewById<TextView>(R.id.recommendation);val detail=view.findViewById<TextView>(R.id.resultDetail);val manual=view.findViewById<LinearLayout>(R.id.manualInputs);val selector=view.findViewById<Spinner>(R.id.vehicleSpinner)
         val store=VehicleStore(this);vehicles=store.getVehicles();selectedVehicle=store.getSelectedVehicle()
-        selector.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,vehicles.map{ "${it.name} (${it.consumptionLabel()})" }.ifEmpty{listOf("Cadastre um veículo no FuelFloat")})
+        selector.adapter=ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,vehicles.map{ "${it.name} (${it.consumptionLabel()})" }.ifEmpty{listOf("Cadastre um veículo no TanqueCerto")})
         selector.setSelection(vehicles.indexOfFirst{it.id==selectedVehicle?.id}.coerceAtLeast(0))
         selector.onItemSelectedListener=object:AdapterView.OnItemSelectedListener{
             override fun onNothingSelected(parent:AdapterView<*>?)=Unit
@@ -169,58 +167,5 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
     private fun selectedTargetPackages()=getSharedPreferences(PREFERENCES,MODE_PRIVATE).getStringSet(TARGET_PACKAGES_KEY,emptySet()).orEmpty().toSet()
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     private fun overlayType()=if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O)WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
-    companion object{const val PREFERENCES="fuel_float_preferences";const val TARGET_PACKAGE_KEY="target_package_name";const val TARGET_PACKAGES_KEY="target_package_names";const val POSTOAKI_PACKAGE_PREFIX="com.coffeeincode.postoaki.";private const val TAG="FUEL_PARSER";private const val PARSER_TAG="TANQUE_CERTO_PARSER"}
-}
-
-data class FuelOption(val name:String,val price:Double,val kind:FuelKind=FuelKind.OTHER)
-enum class FuelKind{ETHANOL,GASOLINE,DIESEL,OTHER}
-data class FuelPrices(val ethanol:Double?=null,val regular:Double?=null,val premium:Double?=null,val diesel:Double?=null,val other:List<FuelOption> = emptyList()){
-    fun allOptions()=buildList{ethanol?.let{add(FuelOption("Etanol",it,FuelKind.ETHANOL))};regular?.let{add(FuelOption("Gasolina comum",it,FuelKind.GASOLINE))};premium?.let{add(FuelOption("Gasolina aditivada",it,FuelKind.GASOLINE))};diesel?.let{add(FuelOption("Diesel",it,FuelKind.DIESEL))};addAll(other)}
-    fun isEmpty()=allOptions().isEmpty()
-}
-data class FuelRecommendation(val fuel:String,val message:String)
-data class Vehicle(val id:String,val name:String,val gasolineKmPerLiter:Double?,val ethanolKmPerLiter:Double?,val dieselKmPerLiter:Double?,val acceptsEthanol:Boolean){fun consumptionLabel()=buildList{gasolineKmPerLiter?.let{add("gasolina $it km/L")};ethanolKmPerLiter?.let{add("etanol $it km/L")};dieselKmPerLiter?.let{add("diesel $it km/L")}}.joinToString(" • ")}
-class VehicleStore(context:Context){
-    private val prefs=context.getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES,Context.MODE_PRIVATE)
-    fun getVehicles():List<Vehicle> = prefs.getString(KEY,"").orEmpty().split('\n').filter{it.isNotBlank()}.mapNotNull{row->val p=row.split('|');if(p.size!=6)null else runCatching{Vehicle(p[0],java.net.URLDecoder.decode(p[1],"UTF-8"),p[2].toDoubleOrNull(),p[3].toDoubleOrNull(),p[4].toDoubleOrNull(),p[5].toBoolean())}.getOrNull()}
-    fun save(v:Vehicle){persist(getVehicles().filterNot{it.id==v.id}+v);select(v)}
-    fun deleteVehicle(id:String){persist(getVehicles().filterNot{it.id==id});if(prefs.getString(SELECTED,null)==id)prefs.edit().remove(SELECTED).apply()}
-    fun select(v:Vehicle){prefs.edit().putString(SELECTED,v.id).apply()}
-    fun getSelectedVehicle():Vehicle?{val list=getVehicles();return list.firstOrNull{it.id==prefs.getString(SELECTED,null)}?:list.firstOrNull()?.also(::select)}
-    private fun persist(list:List<Vehicle>){prefs.edit().putString(KEY,list.joinToString("\n"){listOf(it.id,java.net.URLEncoder.encode(it.name,"UTF-8"),it.gasolineKmPerLiter?.toString().orEmpty(),it.ethanolKmPerLiter?.toString().orEmpty(),it.dieselKmPerLiter?.toString().orEmpty(),it.acceptsEthanol.toString()).joinToString("|")}).apply()}
-    companion object{private const val KEY="vehicles";private const val SELECTED="selected_vehicle"}
-}
-object FuelCalculator{
-    fun recommend(prices:FuelPrices,vehicle:Vehicle):FuelRecommendation{
-        val gas=vehicle.gasolineKmPerLiter?.takeIf{it>0};val ethanol=vehicle.ethanolKmPerLiter?.takeIf{it>0 && vehicle.acceptsEthanol}
-        if(gas==null && ethanol==null)return FuelRecommendation("","Sem consumo válido cadastrado para ${vehicle.name}.")
-        val regular=prices.regular;val premium=prices.premium
-        val gasolineReference = regular ?: premium
-        val ethanolWins=ethanol!=null&&gas!=null&&prices.ethanol!=null&&gasolineReference!=null&&prices.ethanol < gasolineReference*(ethanol/gas)
-        if(ethanolWins){
-            val reference = gasolineReference!!
-            val saving=reference*(ethanol!!/gas!!)-prices.ethanol!!
-            return FuelRecommendation("ETANOL COMPENSA",String.format(Locale("pt","BR"),"Etanol a %.1f%% da gasolina • Economia de R$ %.2f/L",prices.ethanol!!/reference*100,saving))
-        }
-        if(regular!=null){
-            val selected=if(premium!=null&&premium-regular<=0.15) "GASOLINA ADITIVADA" else "GASOLINA COMUM"
-            return FuelRecommendation(selected,if(premium!=null&&selected.contains("ADITIVADA"))"Aditivada por até R$ 0,15/L a mais" else "Melhor custo por quilômetro para o consumo informado")
-        }
-        if(prices.ethanol!=null&&ethanol!=null)return FuelRecommendation("ETANOL", "Preço de gasolina não identificado; revise os valores capturados.")
-        if(premium!=null)return FuelRecommendation("GASOLINA ADITIVADA","Preço da gasolina comum não identificado; revise os valores capturados.")
-        return FuelRecommendation("","Preços insuficientes para comparar com segurança.")
-    }
-}
-object ScreenParser{
-    private val money=Regex("R\\$\\s*(\\d{1,3}(?:\\.\\d{3})*(?:[,.]\\d{2})|\\d+(?:[,.]\\d{2}))")
-    private val standalone=Regex("(?<![\\d.,])(\\d+(?:[,.]\\d{2}))(?![\\d.,])")
-    fun parse(lines:List<String>):FuelPrices{
-        var ethanol:Double?=null;var regular:Double?=null;var premium:Double?=null;var diesel:Double?=null;val other=mutableListOf<FuelOption>();var current=""
-        lines.forEach{line->val n=line.lowercase(Locale.ROOT);when{ "etanol" in n||"álcool" in n||"alcool" in n->current="ethanol";"diesel" in n->current="diesel";"gasolina" in n||"comum" in n||"regular" in n->current=if("aditiv" in n||"premium" in n)"premium" else "regular" }
-            val raw=money.find(line)?.groupValues?.get(1)?:standalone.find(line)?.groupValues?.get(1)
-            val value=raw?.let{if(',' in it)it.replace(".","").replace(',','.').toDoubleOrNull() else it.toDoubleOrNull()}?:return@forEach
-            when(current){"ethanol"->ethanol=value;"diesel"->diesel=value;"regular"->regular=value;"premium"->premium=value;else->other+=FuelOption(line.take(48),value)}
-        }
-        return FuelPrices(ethanol,regular,premium,diesel,other.distinctBy{it.name to it.price})
-    }
+    companion object{const val PREFERENCES="fuel_float_preferences";const val TARGET_PACKAGE_KEY="target_package_name";const val TARGET_PACKAGES_KEY="target_package_names";const val POSTOAKI_PACKAGE_PREFIX="com.coffeeincode.postoaki.";private const val TAG="FUEL_PARSER"}
 }

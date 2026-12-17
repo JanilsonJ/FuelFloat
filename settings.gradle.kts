@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "FuelFloat"
+rootProject.name = "TanqueCerto"
 include(":app")
