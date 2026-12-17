@@ -124,13 +124,14 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:background="#303642"
-            android:paddingStart="7dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="7dp"
-            android:paddingBottom="3dp"
-            android:text="@string/app_name"
+            android:paddingStart="10dp"
+            android:paddingTop="7dp"
+            android:paddingEnd="10dp"
+            android:paddingBottom="7dp"
+            android:text="🚗 Selecione veículo ▼"
             android:textColor="#AAB2C0"
-            android:textSize="12sp" />
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <Spinner
             android:id="@+id/vehicleSpinner"

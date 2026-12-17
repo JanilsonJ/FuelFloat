@@ -50,11 +50,16 @@ class VehicleStore(context: Context) {
         vehicle.ethanolKmPerLiter?.toString().orEmpty(),
         vehicle.dieselKmPerLiter?.toString().orEmpty(),
         vehicle.acceptsEthanol.toString()
+        ,URLEncoder.encode(vehicle.brand, StandardCharsets.UTF_8.name()),
+        URLEncoder.encode(vehicle.model, StandardCharsets.UTF_8.name()),
+        URLEncoder.encode(vehicle.version, StandardCharsets.UTF_8.name()),
+        URLEncoder.encode(vehicle.imageUrl.orEmpty(), StandardCharsets.UTF_8.name()),
+        URLEncoder.encode(vehicle.category, StandardCharsets.UTF_8.name())
     ).joinToString("|")
 
     private fun decode(row: String): Vehicle? {
         val parts = row.split('|')
-        if (parts.size != 6) return null
+        if (parts.size !in 6..11) return null
         return runCatching {
             Vehicle(
                 id = parts[0],
@@ -62,7 +67,12 @@ class VehicleStore(context: Context) {
                 gasolineKmPerLiter = parts[2].toDoubleOrNull(),
                 ethanolKmPerLiter = parts[3].toDoubleOrNull(),
                 dieselKmPerLiter = parts[4].toDoubleOrNull(),
-                acceptsEthanol = parts[5].toBooleanStrict()
+                acceptsEthanol = parts[5].toBooleanStrict(),
+                brand = parts.getOrNull(6)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }.orEmpty(),
+                model = parts.getOrNull(7)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }.orEmpty(),
+                version = parts.getOrNull(8)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }.orEmpty(),
+                imageUrl = parts.getOrNull(9)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }?.ifBlank { null },
+                category = parts.getOrNull(10)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) } ?: "car"
             )
         }.getOrNull()
     }

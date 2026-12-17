@@ -152,7 +152,8 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         viewResultTitle(detail,message,result)
         val selector=resultCard?.findViewById<Spinner>(R.id.vehicleSpinner)
         val label=resultCard?.findViewById<TextView>(R.id.vehicleLabel)
-        label?.text=vehicle?.name?:"Cadastre um veículo"
+        val cutoff = if (vehicle?.gasolineKmPerLiter != null && vehicle.ethanolKmPerLiter != null) String.format(Locale("pt", "BR"), "%.1f%%", vehicle.ethanolKmPerLiter / vehicle.gasolineKmPerLiter * 100) else "—"
+        label?.text=vehicle?.let { "🚗 ${it.name} • $cutoff ▼" } ?: "🚗 Cadastre um veículo ▼"
         label?.setOnClickListener { selector?.visibility=if(selector.visibility==View.VISIBLE)View.GONE else View.VISIBLE }
     }
     private fun shortFuelName(name:String)=when(name){"Etanol"->"E";"Gasolina comum"->"G";"Gasolina aditivada"->"GA";"Diesel"->"D";else->name.take(8)}

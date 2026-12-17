@@ -32,7 +32,12 @@ data class Vehicle(
     val gasolineKmPerLiter: Double?,
     val ethanolKmPerLiter: Double?,
     val dieselKmPerLiter: Double?,
-    val acceptsEthanol: Boolean
+    val acceptsEthanol: Boolean,
+    val brand: String = "",
+    val model: String = "",
+    val version: String = "",
+    val imageUrl: String? = null,
+    val category: String = "car"
 ) {
     fun consumptionLabel() = buildList {
         gasolineKmPerLiter?.let { add("gasolina $it km/L") }
