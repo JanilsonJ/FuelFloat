@@ -113,12 +113,9 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
             override fun onItemSelected(parent:AdapterView<*>?, item:View?, position:Int,id:Long){selectedVehicle=vehicles.getOrNull(position);selectedVehicle?.let(store::select);render(prices,recommendation,detail,message)}
         }
         render(prices,recommendation,detail,message)
-        view.findViewById<Button>(R.id.manualButton).setOnClickListener{manual.visibility=if(manual.visibility==View.VISIBLE)View.GONE else View.VISIBLE;resultTimeout?.let(handler::removeCallbacks)}
-        view.findViewById<Button>(R.id.closeResultButton).setOnClickListener{hideResultCard();showFloatingButton()}
-        view.findViewById<Button>(R.id.calculateManualButton).setOnClickListener{
-            activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput))
-            render(prices,recommendation,detail,null)
-        }
+        val manualButton=view.findViewById<TextView>(R.id.manualButton)
+        val closeButton=view.findViewById<ImageButton>(R.id.closeResultButton)
+        closeButton.setOnClickListener{hideResultCard();showFloatingButton()}
         val params=WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT,WindowManager.LayoutParams.WRAP_CONTENT,overlayType(),WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,PixelFormat.TRANSLUCENT).apply{gravity=Gravity.BOTTOM or Gravity.END;x=dp(16);y=dp(92);softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN};resultParams=params
         view.setOnTouchListener { _, event ->
             if (event.action == MotionEvent.ACTION_OUTSIDE && manual.visibility == View.VISIBLE) {
@@ -133,16 +130,11 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         if (activePrices.ethanol != null) view.findViewById<EditText>(R.id.ethanolInput).setText(activePrices.ethanol.toString())
         if (activePrices.regular != null) view.findViewById<EditText>(R.id.regularInput).setText(activePrices.regular.toString())
         if (activePrices.premium != null) view.findViewById<EditText>(R.id.premiumInput).setText(activePrices.premium.toString())
-        val manualButton=view.findViewById<Button>(R.id.manualButton)
         manualButton.setOnClickListener {
             val opening=manual.visibility!=View.VISIBLE
             manual.visibility=if(opening)View.VISIBLE else View.GONE
             if(opening){ manualButton.text="Aplicar preços";params.flags=params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv();runCatching{windowManager.updateViewLayout(view,params)};resultTimeout?.let(handler::removeCallbacks) }
             else { activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput));render(prices,recommendation,detail,null) }
-        }
-        view.findViewById<Button>(R.id.calculateManualButton).setOnClickListener {
-            activePrices=FuelPrices(readPrice(view,R.id.ethanolInput),readPrice(view,R.id.regularInput),readPrice(view,R.id.premiumInput))
-            manual.visibility=View.GONE;manualButton.text="Editar";params.flags=params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;runCatching{windowManager.updateViewLayout(view,params)};render(prices,recommendation,detail,null)
         }
         resultCard=view;runCatching{windowManager.addView(view,params)}.onFailure{resultCard=null;Log.e(TAG,"Falha ao exibir resultado",it)}
         resultTimeout=Runnable{hideResultCard()}.also{handler.postDelayed(it,RESULT_TIMEOUT_MS)}
