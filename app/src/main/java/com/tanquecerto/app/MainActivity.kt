@@ -37,7 +37,7 @@ class MainActivity : Activity() {
         binding.manageCarsButton.setOnClickListener { openForm(null) }
         binding.addVehicleBottomButton.setOnClickListener { openForm(null) }
         binding.firstVehicleButton.setOnClickListener { openForm(null) }
-        binding.settingsButton.setOnClickListener { showPermissionsDialog() }
+        binding.settingsButton.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         binding.serviceStatus.setOnClickListener { showPermissionsDialog() }
     }
 

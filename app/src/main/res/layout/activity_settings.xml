@@ -1,0 +1,216 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/settingsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/background"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingBottom="14dp">
+
+        <LinearLayout
+            android:id="@+id/settingsHeader"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/backButton"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Voltar"
+                android:padding="10dp"
+                android:src="@drawable/ic_arrow_back"
+                app:tint="@color/textPrimary" />
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="8dp"
+                android:contentDescription=""
+                android:src="@drawable/ic_launcher_foreground" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:text="Ajustes"
+                android:textColor="@color/textPrimary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:contentDescription="Informações"
+                android:src="@drawable/ic_help_outline" />
+        </LinearLayout>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/surfaceContainer"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/outlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="8dp">
+
+                <TextView style="@style/SettingsSectionTitle" android:text="Permissões do Sistema" />
+                <LinearLayout android:id="@+id/accessibilityRow" style="@style/SettingsRow">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_settings_accessibility" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Serviço de Acessibilidade" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Necessário para ler os preços na tela" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/accessibilityBadge" style="@style/SettingsBadge" android:text="Inativo" />
+                    <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_marginStart="10dp" android:contentDescription="" android:src="@drawable/ic_arrow_back" android:rotation="180" app:tint="@color/textSecondary" />
+                </LinearLayout>
+                <View style="@style/SettingsDivider" />
+                <LinearLayout android:id="@+id/overlayRow" style="@style/SettingsRow">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_settings_overlay" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Sobreposição de Tela" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Exibe o botão flutuante sobre outros apps" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/overlayBadge" style="@style/SettingsBadge" android:text="Inativo" />
+                    <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_marginStart="10dp" android:contentDescription="" android:src="@drawable/ic_arrow_back" android:rotation="180" app:tint="@color/textSecondary" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/surfaceContainer"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/outlineVariant"
+            app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="8dp">
+                <TextView style="@style/SettingsSectionTitle" android:text="Regras de Cálculo" />
+                <LinearLayout android:id="@+id/toleranceRow" style="@style/SettingsRow">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_local_fuel" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Tolerância Gasolina Aditivada" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Diferença limite para sugerir aditivada" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/toleranceValue" style="@style/SettingsValue" android:text="+ R$ 0,15/L" />
+                </LinearLayout>
+                <View style="@style/SettingsDivider" />
+                <LinearLayout android:id="@+id/tankCapacityRow" style="@style/SettingsRow">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_settings_tank" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Capacidade Padrão do Tanque" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Usada na estimativa de economia por tanque" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/tankCapacityValue" style="@style/SettingsValue" android:text="50 Litros" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            app:cardBackgroundColor="@color/surfaceContainer"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/outlineVariant"
+            app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="8dp">
+                <TextView style="@style/SettingsSectionTitle" android:text="Comportamento do Widget" />
+                <LinearLayout android:id="@+id/positionRow" style="@style/SettingsRow">
+                    <View android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="2dp" android:layout_marginEnd="18dp" android:background="@drawable/bg_settings_outline_icon" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Posição Inicial na Tela" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Onde o botão flutuante se apoia" />
+                    </LinearLayout>
+                    <TextView android:id="@+id/positionValue" style="@style/SettingsValue" android:text="Lateral Direita" />
+                    <ImageView android:layout_width="18dp" android:layout_height="18dp" android:layout_marginStart="4dp" android:contentDescription="" android:src="@drawable/ic_arrow_back" android:rotation="180" app:tint="@color/textSecondary" />
+                </LinearLayout>
+                <View style="@style/SettingsDivider" />
+                <LinearLayout style="@style/SettingsSwitchRow">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_settings_timer" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Recolher automaticamente" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Minimizar após 15 segundos sem uso" />
+                    </LinearLayout>
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/autoCollapseSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:contentDescription="Recolher automaticamente após 15 segundos" />
+                </LinearLayout>
+                <View style="@style/SettingsDivider" />
+                <LinearLayout style="@style/SettingsSwitchRow">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_settings_bug" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Diagnóstico de Leitura" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Modo de debug (Logcat) para testes" />
+                    </LinearLayout>
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/diagnosticsSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:contentDescription="Ativar diagnóstico detalhado FUEL_PARSER" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            app:cardBackgroundColor="@color/surfaceContainer"
+            app:cardCornerRadius="16dp"
+            app:strokeColor="@color/outlineVariant"
+            app:strokeWidth="1dp">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingHorizontal="14dp" android:paddingVertical="8dp">
+                <TextView style="@style/SettingsSectionTitle" android:text="Dados e Sobre" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="68dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_settings_database" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Base de Dados Inmetro (PBEV)" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Tabela de consumo oficial · 2024" />
+                    </LinearLayout>
+                    <TextView style="@style/SettingsValue" android:text="Atualizada" />
+                </LinearLayout>
+                <View style="@style/SettingsDivider" />
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="68dp" android:gravity="center_vertical" android:orientation="horizontal">
+                    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginEnd="16dp" android:contentDescription="" android:src="@drawable/ic_help_outline" app:tint="@color/primary" />
+                    <LinearLayout style="@style/SettingsRowText">
+                        <TextView style="@style/SettingsItemTitle" android:text="Sobre o TanqueCerto" />
+                        <TextView style="@style/SettingsItemSubtitle" android:text="Código aberto · Projeto pessoal" />
+                    </LinearLayout>
+                    <ImageView android:layout_width="18dp" android:layout_height="18dp" android:contentDescription="" android:src="@drawable/ic_arrow_back" android:rotation="180" app:tint="@color/textSecondary" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+        <TextView
+            android:id="@+id/appVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center"
+            android:text="TanqueCerto v1.0 · Desenvolvido por Janilson Júnior\nConectado ao Serviço de Acessibilidade"
+            android:textColor="@color/textSecondary"
+            android:textSize="11sp" />
+    </LinearLayout>
+</ScrollView>

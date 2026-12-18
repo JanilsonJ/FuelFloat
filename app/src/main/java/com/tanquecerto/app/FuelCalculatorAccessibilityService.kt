@@ -39,6 +39,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
     private var selectedVehicle: Vehicle? = null
     private var resultParams: WindowManager.LayoutParams? = null
     private var activeTargetPackage: String? = null
+    private val settingsStore by lazy { SettingsStore(this) }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -86,7 +87,7 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.END
+            gravity = Gravity.BOTTOM or if (settingsStore.initialPosition == InitialWidgetPosition.RIGHT) Gravity.END else Gravity.START
             x = dp(16)
             y = dp(92)
         }
@@ -173,12 +174,12 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
                 root.recycle()
             }
             activePrices = ScreenParser.parse(texts)
-            Log.i(TAG, "Preços identificados: ${activePrices.allOptions()}")
+            if (settingsStore.detailedLogging) Log.i(TAG, "Preços identificados: ${activePrices.allOptions()}")
             showResultCard(
                 if (activePrices.isEmpty()) "Não encontrei preços legíveis. Informe manualmente abaixo." else null
             )
         } catch (error: Exception) {
-            Log.e(TAG, "Falha ao ler preços da tela", error)
+            if (settingsStore.detailedLogging) Log.e(TAG, "Falha ao ler preços da tela", error)
             showResultCard("A leitura falhou. Informe os preços manualmente abaixo.")
         }
     }
@@ -274,12 +275,14 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
                 Log.e(TAG, "Falha ao exibir resultado", it)
             }
         render(pricesView, recommendationView, detailView, message)
-        resultTimeout = null
+        if (settingsStore.autoCollapse) {
+            resultTimeout = Runnable { hideResultCard() }.also { handler.postDelayed(it, RESULT_AUTO_COLLAPSE_MS) }
+        }
     }
 
     private fun render(prices: TextView, recommendation: TextView, detail: TextView, message: String?) {
         val vehicle = selectedVehicle
-        val result = vehicle?.let { FuelCalculator.recommend(activePrices, it) }
+        val result = vehicle?.let { FuelCalculator.recommend(activePrices, it, settingsStore.premiumGasolineTolerance) }
         val winningPrice = when (result?.fuel) {
             "ETANOL COMPENSA", "ETANOL" -> activePrices.ethanol
             "GASOLINA ADITIVADA" -> activePrices.premium ?: activePrices.regular
@@ -399,7 +402,21 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
             result?.fuel?.lowercase(Locale("pt", "BR"))?.replaceFirstChar { it.titlecase(Locale("pt", "BR")) }.orEmpty()
         }
         titleView?.text = title.ifBlank { "Compare os preços capturados" }
-        detail.text = result?.message ?: "Selecione um veículo para estimar a economia."
+        val tankSavings = result?.fuel?.let { fuel ->
+            val savingPerLiter = when (fuel) {
+                "ETANOL COMPENSA" -> {
+                    val gasoline = activePrices.regular ?: activePrices.premium
+                    val ethanol = activePrices.ethanol
+                    if (gasoline != null && ethanol != null && vehicle?.gasolineKmPerLiter != null && vehicle.ethanolKmPerLiter != null && vehicle.gasolineKmPerLiter > 0) {
+                        (gasoline * vehicle.ethanolKmPerLiter / vehicle.gasolineKmPerLiter - ethanol).coerceAtLeast(0.0)
+                    } else 0.0
+                }
+                "GASOLINA ADITIVADA" -> ((activePrices.regular ?: 0.0) + settingsStore.premiumGasolineTolerance - (activePrices.premium ?: activePrices.regular ?: 0.0)).coerceAtLeast(0.0)
+                else -> 0.0
+            }
+            if (savingPerLiter > 0) " • Até ${formatPrice(savingPerLiter * settingsStore.defaultTankCapacity)} de economia por tanque de ${settingsStore.defaultTankCapacity} L." else null
+        }.orEmpty()
+        detail.text = (result?.message ?: "Selecione um veículo para estimar a economia.") + tankSavings
     }
 
     private fun hideResultCard() {
@@ -434,5 +451,6 @@ class FuelCalculatorAccessibilityService : AccessibilityService() {
         const val TARGET_PACKAGES_KEY = "target_package_names"
         const val POSTOAKI_PACKAGE_PREFIX = "com.coffeeincode.postoaki."
         private const val TAG = "FUEL_PARSER"
+        private const val RESULT_AUTO_COLLAPSE_MS = 15_000L
     }
 }

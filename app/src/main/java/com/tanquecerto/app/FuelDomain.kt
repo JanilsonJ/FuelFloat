@@ -47,9 +47,11 @@ data class Vehicle(
 }
 
 object FuelCalculator {
-    private const val PREMIUM_GASOLINE_TOLERANCE = 0.15
-
-    fun recommend(prices: FuelPrices, vehicle: Vehicle): FuelRecommendation {
+    fun recommend(
+        prices: FuelPrices,
+        vehicle: Vehicle,
+        premiumGasolineTolerance: Double = SettingsStore.DEFAULT_PREMIUM_GASOLINE_TOLERANCE
+    ): FuelRecommendation {
         val gasolineConsumption = vehicle.gasolineKmPerLiter?.takeIf { it > 0 }
         val ethanolConsumption = vehicle.ethanolKmPerLiter?.takeIf { it > 0 && vehicle.acceptsEthanol }
         if (gasolineConsumption == null && ethanolConsumption == null) {
@@ -72,10 +74,10 @@ object FuelCalculator {
         val regular = prices.regular
         val premium = prices.premium
         if (regular != null) {
-            val usePremium = premium != null && premium <= regular + PREMIUM_GASOLINE_TOLERANCE + 1e-9
+            val usePremium = premium != null && premium <= regular + premiumGasolineTolerance + 1e-9
             return FuelRecommendation(
                 if (usePremium) "GASOLINA ADITIVADA" else "GASOLINA COMUM",
-                if (usePremium) "Aditivada por até R$ 0,15/L a mais" else "Melhor custo por quilômetro para o consumo informado"
+                if (usePremium) "Aditivada por até ${String.format(Locale("pt", "BR"), "R$ %.2f/L", premiumGasolineTolerance)} a mais" else "Melhor custo por quilômetro para o consumo informado"
             )
         }
         if (ethanolPrice != null && ethanolConsumption != null) {
