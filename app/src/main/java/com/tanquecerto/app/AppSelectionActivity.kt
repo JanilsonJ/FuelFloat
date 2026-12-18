@@ -4,25 +4,21 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.Gravity
-import android.view.View
-import android.widget.EditText
-import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowCompat
-import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
-import com.google.android.material.switchmaterial.SwitchMaterial
+import com.tanquecerto.app.databinding.ActivityAppSelectionBinding
+import com.tanquecerto.app.databinding.ItemAppSelectionBinding
 import java.util.concurrent.Executors
 
 class AppSelectionActivity : Activity() {
-    private lateinit var root: LinearLayout
-    private lateinit var list: LinearLayout
-    private lateinit var search: EditText
-    private lateinit var filters: ChipGroup
+    private lateinit var binding: ActivityAppSelectionBinding
     private val executor = Executors.newSingleThreadExecutor()
     private var apps: List<AppItem> = emptyList()
     private val selected = linkedSetOf<String>()
@@ -30,66 +26,159 @@ class AppSelectionActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
-        val pad = dp(18)
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad); setBackgroundColor(getColor(R.color.background)) }
-        setContentView(root)
-        val header = TextView(this).apply { text = "‹  Gerenciar Apps"; textSize = 22f; setTextColor(getColor(R.color.textPrimary)); setPadding(0, 0, 0, dp(12)); setOnClickListener { finish() } }
-        root.addView(header)
-        search = EditText(this).apply { hint = "Buscar por nome ou pacote"; setSingleLine(true) }
-        root.addView(search)
-        filters = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true; chipSpacingHorizontal = dp(6) }
-        listOf("Todos" to Filter.ALL, "Selecionados" to Filter.SELECTED, "Sugeridos (Postos)" to Filter.SUGGESTED).forEach { (label, value) ->
-            val chip = Chip(this).apply { text = label; isCheckable = true; tag = value; isChecked = value == Filter.ALL }
-            filters.addView(chip)
-        }
-        root.addView(filters)
-        list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(android.widget.ScrollView(this).apply { addView(list) }, LinearLayout.LayoutParams(-1, 0, 1f))
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        binding = ActivityAppSelectionBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        applySystemBarInsets(binding.root)
+
+        binding.backButton.setOnClickListener { finish() }
+        binding.helpButton.setOnClickListener { showHelpDialog() }
+
         val prefs = getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE)
         selected.addAll(prefs.getStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, emptySet()).orEmpty())
-        search.addTextChangedListener(simpleWatcher { render() })
-        filters.setOnCheckedStateChangeListener { group, ids -> filter = group.findViewById<Chip>(ids.firstOrNull() ?: 0)?.tag as? Filter ?: Filter.ALL; render() }
+
+        binding.searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = render()
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+
+        binding.filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            filter = when (checkedIds.firstOrNull()) {
+                binding.chipSelected.id -> Filter.SELECTED
+                binding.chipSuggested.id -> Filter.SUGGESTED
+                else -> Filter.ALL
+            }
+            render()
+        }
+
+        updateCountsAndSummary()
+        loadInstalledApps()
+    }
+
+    private fun loadInstalledApps() {
         executor.execute {
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            val matches: List<ResolveInfo> = if (Build.VERSION.SDK_INT >= 33) packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0)) else {
-                @Suppress("DEPRECATION") packageManager.queryIntentActivities(intent, 0)
+            val matches: List<ResolveInfo> = if (Build.VERSION.SDK_INT >= 33) {
+                packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.queryIntentActivities(intent, 0)
             }
-            val loaded = matches.mapNotNull { info -> info.activityInfo?.packageName?.takeIf { it != packageName }?.let { AppItem(it, info.loadLabel(packageManager).toString(), info.loadIcon(packageManager)) } }
-                .distinctBy { it.packageName }.sortedWith(compareByDescending<AppItem> { it.suggested }.thenBy { it.label.lowercase() })
-            runOnUiThread { apps = loaded; render() }
+            val loaded = matches.mapNotNull { info ->
+                info.activityInfo?.packageName?.takeIf { it != packageName }?.let { pkg ->
+                    AppItem(pkg, info.loadLabel(packageManager).toString(), info.loadIcon(packageManager))
+                }
+            }
+                .distinctBy { it.packageName }
+                .sortedWith(compareByDescending<AppItem> { it.suggested }.thenBy { it.label.lowercase() })
+
+            runOnUiThread {
+                if (!isFinishing) {
+                    apps = loaded
+                    binding.loadingIndicator.visibility = android.view.View.GONE
+                    binding.appListScroll.visibility = android.view.View.VISIBLE
+                    updateCountsAndSummary()
+                    render()
+                }
+            }
         }
     }
 
     private fun render() {
-        if (!::list.isInitialized) return
-        list.removeAllViews()
-        val q = search.text.toString().trim().lowercase()
-        apps.filter { item ->
-            val matchesSearch = item.label.lowercase().contains(q) || item.packageName.lowercase().contains(q)
-            matchesSearch && when (filter) { Filter.ALL -> true; Filter.SELECTED -> item.packageName in selected; Filter.SUGGESTED -> item.suggested }
-        }.forEach { item ->
-            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), dp(10), dp(4), dp(10)) }
-            row.addView(ImageView(this).apply { setImageDrawable(item.icon); contentDescription = item.label; scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dp(42), dp(42)))
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, dp(4), 0) }
-            labels.addView(TextView(this).apply { text = item.label; textSize = 15f; setTextColor(getColor(R.color.textPrimary)) })
-            labels.addView(TextView(this).apply { text = item.packageName; textSize = 11f; setTextColor(getColor(R.color.textSecondary)) })
-            row.addView(labels, LinearLayout.LayoutParams(0, -2, 1f))
-            row.addView(SwitchMaterial(this).apply { isChecked = item.packageName in selected; setOnCheckedChangeListener { _, checked -> if (checked) selected.add(item.packageName) else selected.remove(item.packageName); persist() } })
-            list.addView(row)
+        if (!::binding.isInitialized) return
+        binding.appListContainer.removeAllViews()
+        val query = binding.searchInput.text?.toString()?.trim()?.lowercase().orEmpty()
+
+        val filtered = apps.filter { item ->
+            val matchesSearch = item.label.lowercase().contains(query) || item.packageName.lowercase().contains(query)
+            matchesSearch && when (filter) {
+                Filter.ALL -> true
+                Filter.SELECTED -> item.packageName in selected
+                Filter.SUGGESTED -> item.suggested
+            }
         }
-        if (list.childCount == 0) list.addView(TextView(this).apply { text = "Nenhum aplicativo encontrado"; setTextColor(getColor(R.color.textSecondary)); setPadding(dp(12), dp(20), dp(12), dp(20)) })
+
+        filtered.forEach { item ->
+            val rowBinding = ItemAppSelectionBinding.inflate(layoutInflater, binding.appListContainer, false)
+            rowBinding.appIcon.setImageDrawable(item.icon)
+            rowBinding.appIcon.contentDescription = item.label
+            rowBinding.appLabel.text = item.label
+            rowBinding.appPackage.text = item.packageName
+            rowBinding.appSwitch.setOnCheckedChangeListener(null)
+            rowBinding.appSwitch.isChecked = item.packageName in selected
+
+            val toggleListener = { checked: Boolean ->
+                if (checked) selected.add(item.packageName) else selected.remove(item.packageName)
+                persist()
+                updateCountsAndSummary()
+                if (filter == Filter.SELECTED && !checked) render()
+            }
+            rowBinding.appSwitch.setOnCheckedChangeListener { _, isChecked -> toggleListener(isChecked) }
+            rowBinding.root.setOnClickListener { rowBinding.appSwitch.toggle() }
+
+            binding.appListContainer.addView(rowBinding.root)
+        }
+
+        if (filtered.isEmpty()) {
+            val empty = TextView(this).apply {
+                text = "Nenhum aplicativo encontrado"
+                setTextColor(getColor(R.color.textSecondary))
+                gravity = Gravity.CENTER
+                setPadding(dp(16), dp(32), dp(16), dp(32))
+            }
+            binding.appListContainer.addView(empty)
+        }
     }
 
-    private fun persist() = getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE).edit()
-        .putStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, selected.toSet()).remove(FuelCalculatorAccessibilityService.TARGET_PACKAGE_KEY).apply()
-    private fun simpleWatcher(onChange: () -> Unit) = object : android.text.TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = onChange()
-        override fun afterTextChanged(s: android.text.Editable?) = Unit
+    private fun updateCountsAndSummary() {
+        val activeCount = selected.size
+        binding.chipAll.text = if (apps.isEmpty()) "Todos" else "Todos (${apps.size})"
+        binding.chipSelected.text = "Ativos ($activeCount)"
+        val suggestedCount = apps.count { it.suggested }
+        binding.chipSuggested.text = if (suggestedCount > 0) "Sugeridos ($suggestedCount)" else "Sugeridos (Postos)"
+
+        binding.summaryText.text = if (activeCount == 0) {
+            "Nenhum app selecionado • O PostoAki é detectado automaticamente"
+        } else {
+            val plural = if (activeCount == 1) "aplicativo monitorado" else "aplicativos monitorados"
+            "$activeCount $plural • O widget aparecerá automaticamente ao abrir estes apps"
+        }
     }
-    override fun onDestroy() { executor.shutdownNow(); super.onDestroy() }
+
+    private fun showHelpDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Como funciona o monitoramento")
+            .setMessage("Ative os aplicativos de postos ou abastecimento que você usa. Sempre que abrir um deles, o widget flutuante do TanqueCerto ficará disponível para ler os preços na tela e calcular se compensa abastecer com etanol ou gasolina.")
+            .setPositiveButton("Entendi", null)
+            .show()
+    }
+
+    private fun persist() {
+        getSharedPreferences(FuelCalculatorAccessibilityService.PREFERENCES, MODE_PRIVATE)
+            .edit()
+            .putStringSet(FuelCalculatorAccessibilityService.TARGET_PACKAGES_KEY, selected.toSet())
+            .remove(FuelCalculatorAccessibilityService.TARGET_PACKAGE_KEY)
+            .apply()
+    }
+
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private data class AppItem(val packageName: String, val label: String, val icon: android.graphics.drawable.Drawable) { val suggested get() = packageName.startsWith(FuelCalculatorAccessibilityService.POSTOAKI_PACKAGE_PREFIX) || listOf("posto", "fuel", "combust", "etanol", "gasolina").any { label.contains(it, true) } }
+
+    private data class AppItem(
+        val packageName: String,
+        val label: String,
+        val icon: Drawable
+    ) {
+        val suggested: Boolean
+            get() = packageName.startsWith(FuelCalculatorAccessibilityService.POSTOAKI_PACKAGE_PREFIX) ||
+                listOf("posto", "fuel", "combust", "etanol", "gasolina", "abastece", "shell", "petrobras")
+                    .any { label.contains(it, ignoreCase = true) }
+    }
+
     private enum class Filter { ALL, SELECTED, SUGGESTED }
 }

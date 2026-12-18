@@ -6,9 +6,9 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
 import android.widget.Toast
 import androidx.core.view.WindowCompat
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.tanquecerto.app.databinding.ActivityVehicleFormBinding
 import java.util.Locale
 import java.util.UUID
@@ -21,50 +21,110 @@ class VehicleFormActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private var existing: Vehicle? = null
     private var selectedPbev: VehicleData? = null
+    private var currentImageUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         binding = ActivityVehicleFormBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applySystemBarInsets(binding.root)
         repository = InmetroRepository(this)
-        existing = intent.getStringExtra(EXTRA_ID)?.let { id -> store.getVehicles().firstOrNull { it.id == id } }
-        existing?.let(::populate)
-        if (existing != null) {
-            binding.modeToggle.check(binding.manualMode.id)
-            binding.catalogPanel.visibility = View.GONE
+        setupCategoryDropdown()
+
+        existing = intent.getStringExtra(EXTRA_ID)?.let { id ->
+            store.getVehicles().firstOrNull { it.id == id }
         }
-        binding.modeToggle.addOnButtonCheckedListener { _, checkedId, checked -> if (checked) binding.catalogPanel.visibility = if (checkedId == binding.catalogMode.id) View.VISIBLE else View.GONE }
+        if (existing != null) {
+            binding.formTitle.text = "Editar Veículo"
+            populate(existing!!)
+            binding.modeToggle.check(binding.manualMode.id)
+            updateModeVisibility(isCatalog = false)
+        } else {
+            binding.formTitle.text = "Novo Veículo"
+            updateModeVisibility(isCatalog = true)
+        }
+
+        binding.modeToggle.addOnButtonCheckedListener { _, checkedId, checked ->
+            if (checked) updateModeVisibility(isCatalog = checkedId == binding.catalogMode.id)
+        }
         setupCatalog()
-        binding.cycleToggle.addOnButtonCheckedListener { _, _, checked -> if (checked) selectedPbev?.let(::applyCatalog) }
+        binding.cycleToggle.addOnButtonCheckedListener { _, _, checked ->
+            if (checked) selectedPbev?.let(::applyCatalog)
+        }
+
         val watcher = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = updateFactor()
             override fun afterTextChanged(s: Editable?) = Unit
         }
-        binding.gasolineInput.addTextChangedListener(watcher); binding.ethanolInput.addTextChangedListener(watcher)
+        binding.gasolineInput.addTextChangedListener(watcher)
+        binding.ethanolInput.addTextChangedListener(watcher)
         binding.saveVehicleButton.setOnClickListener { save() }
         binding.backButton.setOnClickListener { finish() }
+        binding.resetButton.setOnClickListener { resetForm() }
         binding.searchImageButton.setOnClickListener { searchImage() }
         updateFactor()
     }
 
+    private fun updateModeVisibility(isCatalog: Boolean) {
+        binding.catalogPanel.visibility = if (isCatalog) View.VISIBLE else View.GONE
+        binding.manualFieldsPanel.visibility = if (isCatalog) View.GONE else View.VISIBLE
+    }
+
+    private fun setupCategoryDropdown() {
+        val categories = listOf("Carro", "Hatch", "Sedan", "SUV", "Picape", "Utilitário")
+        binding.categoryInput.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, categories))
+        binding.categoryInput.setOnClickListener { binding.categoryInput.showDropDown() }
+    }
+
     private fun populate(car: Vehicle) {
-        binding.brandField.setText(car.brand); binding.modelField.setText(car.model); binding.nameField.setText(car.name)
-        binding.versionField.setText(car.version); binding.gasolineInput.setText(car.gasolineKmPerLiter?.let(::formatConsumption).orEmpty())
+        binding.brandField.setText(car.brand)
+        binding.modelField.setText(car.model)
+        binding.nameField.setText(car.name)
+        binding.versionField.setText(car.version)
+        binding.gasolineInput.setText(car.gasolineKmPerLiter?.let(::formatConsumption).orEmpty())
         binding.ethanolInput.setText(car.ethanolKmPerLiter?.let(::formatConsumption).orEmpty())
-        binding.categoryInput.setText(car.category)
-        car.imageUrl?.let { executor.execute { val bmp = WikimediaImages.download(it); runOnUiThread { bmp?.let(binding.vehicleImage::setImageBitmap) } } }
+        binding.categoryInput.setText(car.category, false)
+        currentImageUrl = car.imageUrl
+        updatePhotoLabel()
+        car.imageUrl?.let { url ->
+            executor.execute {
+                val bmp = WikimediaImages.download(url)
+                runOnUiThread { if (!isFinishing) bmp?.let(binding.vehicleImage::setImageBitmap) }
+            }
+        }
+    }
+
+    private fun resetForm() {
+        selectedPbev = null
+        currentImageUrl = null
+        binding.catalogBrand.setText("", false)
+        binding.catalogModel.setText("", false)
+        binding.catalogYear.setText("", false)
+        binding.catalogVersion.setText("", false)
+        binding.catalogModel.isEnabled = false
+        binding.catalogYear.isEnabled = false
+        binding.catalogVersion.isEnabled = false
+        binding.brandField.setText("")
+        binding.modelField.setText("")
+        binding.nameField.setText("")
+        binding.versionField.setText("")
+        binding.gasolineInput.setText("")
+        binding.ethanolInput.setText("")
+        binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
+        binding.photoModelLabel.text = "Imagem padrão"
+        updateFactor()
     }
 
     private fun setupCatalog() {
-        fun prepare(view: android.widget.AutoCompleteTextView) {
+        fun prepare(view: AutoCompleteTextView) {
             view.inputType = android.text.InputType.TYPE_NULL
             view.isFocusable = false
             view.isClickable = true
-            view.setOnClickListener { (it as android.widget.AutoCompleteTextView).showDropDown() }
+            view.setOnClickListener { (it as AutoCompleteTextView).showDropDown() }
         }
-        fun fill(view: android.widget.AutoCompleteTextView, options: List<String>, selected: (String) -> Unit) {
+        fun fill(view: AutoCompleteTextView, options: List<String>, selected: (String) -> Unit) {
             view.setAdapter(ArrayAdapter(this, android.R.layout.simple_list_item_1, options))
             view.isEnabled = options.isNotEmpty()
             view.setOnItemClickListener { _, _, position, _ -> options.getOrNull(position)?.let(selected) }
@@ -73,12 +133,17 @@ class VehicleFormActivity : Activity() {
         binding.catalogModel.isEnabled = false
         binding.catalogYear.isEnabled = false
         binding.catalogVersion.isEnabled = false
+
         fill(binding.catalogBrand, repository.marcas()) { brand ->
-            binding.catalogModel.setText("", false); binding.catalogYear.setText("", false); binding.catalogVersion.setText("", false)
+            binding.catalogModel.setText("", false)
+            binding.catalogYear.setText("", false)
+            binding.catalogVersion.setText("", false)
             selectedPbev = null
-            binding.catalogYear.isEnabled = false; binding.catalogVersion.isEnabled = false
+            binding.catalogYear.isEnabled = false
+            binding.catalogVersion.isEnabled = false
             fill(binding.catalogModel, repository.modelos(brand)) { model ->
-                binding.catalogYear.setText("", false); binding.catalogVersion.setText("", false)
+                binding.catalogYear.setText("", false)
+                binding.catalogVersion.setText("", false)
                 selectedPbev = null
                 binding.catalogVersion.isEnabled = false
                 fill(binding.catalogYear, repository.anos(brand, model)) { year ->
@@ -93,32 +158,61 @@ class VehicleFormActivity : Activity() {
             }
         }
     }
+
     private fun applyCatalog(data: VehicleData) {
-        binding.brandField.setText(data.marca); binding.modelField.setText(data.modelo); binding.versionField.setText("${data.versao} â€¢ ${data.ano}")
+        binding.brandField.setText(data.marca)
+        binding.modelField.setText(data.modelo)
+        binding.versionField.setText("${data.versao} • ${data.ano}")
         val values = when (binding.cycleToggle.checkedButtonId) {
             binding.roadCycle.id -> data.gasolina_estrada to data.etanol_estrada
             binding.mixedCycle.id -> ((data.gasolina_cidade + data.gasolina_estrada) / 2) to ((data.etanol_cidade + data.etanol_estrada) / 2)
             else -> data.gasolina_cidade to data.etanol_cidade
         }
-        binding.gasolineInput.setText(formatConsumption(values.first)); binding.ethanolInput.setText(formatConsumption(values.second))
-        if (binding.nameField.text.isNullOrBlank()) binding.nameField.setText("${data.modelo} ${data.versao}".take(30))
-        updateFactor(); searchImage()
+        binding.gasolineInput.setText(formatConsumption(values.first))
+        binding.ethanolInput.setText(formatConsumption(values.second))
+        binding.nameField.setText("${data.modelo} ${data.versao}".take(30))
+        updatePhotoLabel()
+        updateFactor()
+        searchImage()
+    }
+
+    private fun updatePhotoLabel() {
+        val label = listOf(
+            binding.brandField.text?.toString()?.trim().orEmpty(),
+            binding.modelField.text?.toString()?.trim().orEmpty()
+        ).filter(String::isNotBlank).joinToString(" ")
+        binding.photoModelLabel.text = label.ifBlank { "Imagem padrão" }
     }
 
     private fun updateFactor() {
         val gas = parseConsumption(binding.gasolineInput.text?.toString().orEmpty())
         val ethanol = parseConsumption(binding.ethanolInput.text?.toString().orEmpty())
-        binding.factorPreview.text = if (gas != null && ethanol != null) "Fator de corte do etanol: ${String.format(Locale("pt", "BR"), "%.1f%%", ethanol / gas * 100)}" else "Informe os dois consumos para calcular o fator de corte"
+        if (gas != null && ethanol != null && gas > 0) {
+            val ratio = ethanol / gas
+            val pct = String.format(Locale("pt", "BR"), "%.1f%%", ratio * 100)
+            val priceRef = String.format(Locale("pt", "BR"), "R$ %.3f", ratio)
+            binding.factorPreview.text = "Fator de corte calculado: $pct • Etanol compensa até $priceRef por R$ 1,00 de gasolina"
+            binding.factorPreview.setTextColor(getColor(R.color.primary))
+        } else {
+            binding.factorPreview.text = "Informe os dois consumos para calcular o fator de corte"
+            binding.factorPreview.setTextColor(getColor(R.color.textSecondary))
+        }
     }
 
     private fun searchImage() {
         binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
+        updatePhotoLabel()
         executor.execute {
             val brand = binding.brandField.text?.toString().orEmpty()
             val model = binding.modelField.text?.toString().orEmpty()
             val url = WikimediaImages.search(brand, model)
             val bitmap = url?.let(WikimediaImages::download)
-            runOnUiThread { if (!isFinishing) { bitmap?.let(binding.vehicleImage::setImageBitmap); binding.imageUrl.tag = url } }
+            runOnUiThread {
+                if (!isFinishing) {
+                    bitmap?.let(binding.vehicleImage::setImageBitmap)
+                    currentImageUrl = url
+                }
+            }
         }
     }
 
@@ -126,14 +220,33 @@ class VehicleFormActivity : Activity() {
         val name = binding.nameField.text?.toString()?.trim().orEmpty()
         val gas = parseConsumption(binding.gasolineInput.text?.toString().orEmpty())
         val ethanol = parseConsumption(binding.ethanolInput.text?.toString().orEmpty())
-        if (name.isBlank() || gas == null || ethanol == null) { Toast.makeText(this, "Informe um nome e consumos válidos", Toast.LENGTH_LONG).show(); return }
-        val vehicle = Vehicle(existing?.id ?: UUID.randomUUID().toString(), name, gas, ethanol, null, true,
-            binding.brandField.text?.toString()?.trim().orEmpty().ifBlank { existing?.brand.orEmpty() }, binding.modelField.text?.toString()?.trim().orEmpty().ifBlank { existing?.model.orEmpty() },
-            binding.versionField.text?.toString()?.trim().orEmpty().ifBlank { existing?.version.orEmpty() }, (binding.imageUrl.tag as? String) ?: existing?.imageUrl, binding.categoryInput.text?.toString()?.trim().orEmpty().ifBlank { existing?.category ?: "Carro" })
+        if (name.isBlank() || gas == null || ethanol == null) {
+            Toast.makeText(this, "Informe um nome e consumos válidos", Toast.LENGTH_LONG).show()
+            return
+        }
+        val vehicle = Vehicle(
+            id = existing?.id ?: UUID.randomUUID().toString(),
+            name = name,
+            gasolineKmPerLiter = gas,
+            ethanolKmPerLiter = ethanol,
+            dieselKmPerLiter = null,
+            acceptsEthanol = true,
+            brand = binding.brandField.text?.toString()?.trim().orEmpty().ifBlank { existing?.brand.orEmpty() },
+            model = binding.modelField.text?.toString()?.trim().orEmpty().ifBlank { existing?.model.orEmpty() },
+            version = binding.versionField.text?.toString()?.trim().orEmpty().ifBlank { existing?.version.orEmpty() },
+            imageUrl = currentImageUrl ?: existing?.imageUrl,
+            category = binding.categoryInput.text?.toString()?.trim().orEmpty().ifBlank { existing?.category ?: "Carro" }
+        )
         store.save(vehicle)
         finish()
     }
 
-    override fun onDestroy() { executor.shutdownNow(); super.onDestroy() }
-    companion object { const val EXTRA_ID = "vehicle_id" }
+    override fun onDestroy() {
+        executor.shutdownNow()
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_ID = "vehicle_id"
+    }
 }
