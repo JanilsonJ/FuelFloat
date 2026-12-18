@@ -54,12 +54,13 @@ class VehicleStore(context: Context) {
         URLEncoder.encode(vehicle.model, StandardCharsets.UTF_8.name()),
         URLEncoder.encode(vehicle.version, StandardCharsets.UTF_8.name()),
         URLEncoder.encode(vehicle.imageUrl.orEmpty(), StandardCharsets.UTF_8.name()),
-        URLEncoder.encode(vehicle.category, StandardCharsets.UTF_8.name())
+        URLEncoder.encode(vehicle.category, StandardCharsets.UTF_8.name()),
+        URLEncoder.encode(vehicle.localImagePath.orEmpty(), StandardCharsets.UTF_8.name())
     ).joinToString("|")
 
     private fun decode(row: String): Vehicle? {
         val parts = row.split('|')
-        if (parts.size !in 6..11) return null
+        if (parts.size !in 6..12) return null
         return runCatching {
             Vehicle(
                 id = parts[0],
@@ -72,7 +73,8 @@ class VehicleStore(context: Context) {
                 model = parts.getOrNull(7)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }.orEmpty(),
                 version = parts.getOrNull(8)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }.orEmpty(),
                 imageUrl = parts.getOrNull(9)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }?.ifBlank { null },
-                category = parts.getOrNull(10)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) } ?: "car"
+                category = parts.getOrNull(10)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) } ?: "car",
+                localImagePath = parts.getOrNull(11)?.let { URLDecoder.decode(it, StandardCharsets.UTF_8.name()) }?.ifBlank { null }
             )
         }.getOrNull()
     }

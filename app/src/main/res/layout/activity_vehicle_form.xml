@@ -416,7 +416,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Foto encontrada:"
+                    android:text="Imagem do veículo:"
                         android:textColor="@color/textSecondary"
                         android:textSize="11sp" />
 
@@ -439,10 +439,20 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="36dp"
-                    android:text="Trocar"
+                    android:text="Escolher"
                     android:textSize="12sp"
                     app:cornerRadius="10dp"
                     app:strokeColor="@color/outlineVariant" />
+
+                <ImageButton
+                    android:id="@+id/defaultImageButton"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="4dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Usar imagem de exemplo"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_directions_car" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

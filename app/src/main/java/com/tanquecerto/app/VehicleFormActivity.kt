@@ -1,6 +1,9 @@
 package com.tanquecerto.app
 
 import android.app.Activity
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -13,6 +16,8 @@ import com.tanquecerto.app.databinding.ActivityVehicleFormBinding
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.Executors
+import java.io.File
+import java.io.FileOutputStream
 
 class VehicleFormActivity : Activity() {
     private lateinit var binding: ActivityVehicleFormBinding
@@ -22,6 +27,8 @@ class VehicleFormActivity : Activity() {
     private var existing: Vehicle? = null
     private var selectedPbev: VehicleData? = null
     private var currentImageUrl: String? = null
+    private var currentLocalImagePath: String? = null
+    private var imageSelectionVersion = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,7 +70,8 @@ class VehicleFormActivity : Activity() {
         binding.saveVehicleButton.setOnClickListener { save() }
         binding.backButton.setOnClickListener { finish() }
         binding.resetButton.setOnClickListener { resetForm() }
-        binding.searchImageButton.setOnClickListener { searchImage() }
+        binding.searchImageButton.setOnClickListener { chooseImage() }
+        binding.defaultImageButton.setOnClickListener { useDefaultImage() }
         updateFactor()
     }
 
@@ -87,18 +95,16 @@ class VehicleFormActivity : Activity() {
         binding.ethanolInput.setText(car.ethanolKmPerLiter?.let(::formatConsumption).orEmpty())
         binding.categoryInput.setText(car.category, false)
         currentImageUrl = car.imageUrl
+        currentLocalImagePath = car.localImagePath
         updatePhotoLabel()
-        car.imageUrl?.let { url ->
-            executor.execute {
-                val bmp = WikimediaImages.download(url)
-                runOnUiThread { if (!isFinishing) bmp?.let(binding.vehicleImage::setImageBitmap) }
-            }
-        }
+        displayVehicleImage(car)
     }
 
     private fun resetForm() {
         selectedPbev = null
         currentImageUrl = null
+        currentLocalImagePath = null
+        imageSelectionVersion++
         binding.catalogBrand.setText("", false)
         binding.catalogModel.setText("", false)
         binding.catalogYear.setText("", false)
@@ -171,7 +177,7 @@ class VehicleFormActivity : Activity() {
         binding.gasolineInput.setText(formatConsumption(values.first))
         binding.ethanolInput.setText(formatConsumption(values.second))
         binding.nameField.setText("${data.modelo} ${data.versao}".take(30))
-        updatePhotoLabel()
+        if (currentLocalImagePath == null && currentImageUrl == null) updatePhotoLabel()
         updateFactor()
         searchImage()
     }
@@ -200,19 +206,85 @@ class VehicleFormActivity : Activity() {
     }
 
     private fun searchImage() {
-        binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
-        updatePhotoLabel()
+        chooseImage()
+    }
+
+    private fun chooseImage() {
+        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }, REQUEST_IMAGE)
+    }
+
+    @Deprecated("Uses the platform document picker for broad Android compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_IMAGE && resultCode == RESULT_OK) data?.data?.let(::saveSelectedImage)
+    }
+
+    private fun saveSelectedImage(uri: Uri) {
+        val version = ++imageSelectionVersion
+        binding.photoModelLabel.text = "Salvando imagem…"
         executor.execute {
-            val brand = binding.brandField.text?.toString().orEmpty()
-            val model = binding.modelField.text?.toString().orEmpty()
-            val url = WikimediaImages.search(brand, model)
-            val bitmap = url?.let(WikimediaImages::download)
+            val saved = runCatching {
+                val directory = File(filesDir, "vehicle_images").apply { mkdirs() }
+                val destination = File(directory, "${UUID.randomUUID()}.jpg")
+                contentResolver.openInputStream(uri).use { input ->
+                    requireNotNull(input) { "Não foi possível abrir a imagem" }
+                    BitmapFactory.decodeStream(input)
+                }?.let { bitmap ->
+                    FileOutputStream(destination).use { output -> bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, output) }
+                    bitmap.recycle()
+                    destination.absolutePath
+                }
+            }.getOrNull()
             runOnUiThread {
-                if (!isFinishing) {
-                    bitmap?.let(binding.vehicleImage::setImageBitmap)
-                    currentImageUrl = url
+                if (isFinishing || version != imageSelectionVersion) return@runOnUiThread
+                if (saved != null) {
+                    currentLocalImagePath = saved
+                    currentImageUrl = null
+                    binding.vehicleImage.setImageURI(Uri.fromFile(File(saved)))
+                    binding.photoModelLabel.text = "Imagem do dispositivo"
+                } else {
+                    binding.photoModelLabel.text = "Não foi possível carregar a imagem"
+                    Toast.makeText(this, "Não foi possível salvar essa imagem", Toast.LENGTH_LONG).show()
                 }
             }
+        }
+    }
+
+    private fun useDefaultImage() {
+        imageSelectionVersion++
+        currentLocalImagePath = null
+        currentImageUrl = null
+        binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
+        binding.photoModelLabel.text = "Imagem padrão"
+    }
+
+    private fun displayVehicleImage(car: Vehicle) {
+        val path = car.localImagePath
+        if (path != null) {
+            val bitmap = BitmapFactory.decodeFile(path)
+            if (bitmap != null) {
+                binding.vehicleImage.setImageBitmap(bitmap)
+                binding.photoModelLabel.text = "Imagem do dispositivo"
+                return
+            }
+        }
+        binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
+        if (car.imageUrl != null) {
+            val version = ++imageSelectionVersion
+            executor.execute {
+                val bitmap = WikimediaImages.download(car.imageUrl)
+                runOnUiThread {
+                    if (!isFinishing && version == imageSelectionVersion && bitmap != null) {
+                        binding.vehicleImage.setImageBitmap(bitmap)
+                        binding.photoModelLabel.text = "Imagem de exemplo"
+                    }
+                }
+            }
+        } else {
+            binding.photoModelLabel.text = "Imagem padrão"
         }
     }
 
@@ -235,7 +307,8 @@ class VehicleFormActivity : Activity() {
             model = binding.modelField.text?.toString()?.trim().orEmpty().ifBlank { existing?.model.orEmpty() },
             version = binding.versionField.text?.toString()?.trim().orEmpty().ifBlank { existing?.version.orEmpty() },
             imageUrl = currentImageUrl ?: existing?.imageUrl,
-            category = binding.categoryInput.text?.toString()?.trim().orEmpty().ifBlank { existing?.category ?: "Carro" }
+            category = binding.categoryInput.text?.toString()?.trim().orEmpty().ifBlank { existing?.category ?: "Carro" },
+            localImagePath = currentLocalImagePath
         )
         store.save(vehicle)
         finish()
@@ -248,5 +321,6 @@ class VehicleFormActivity : Activity() {
 
     companion object {
         const val EXTRA_ID = "vehicle_id"
+        private const val REQUEST_IMAGE = 1001
     }
 }

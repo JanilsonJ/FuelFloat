@@ -37,6 +37,7 @@ data class Vehicle(
     val model: String = "",
     val version: String = "",
     val imageUrl: String? = null,
+    val localImagePath: String? = null,
     val category: String = "car"
 ) {
     fun consumptionLabel() = buildList {

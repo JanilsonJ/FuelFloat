@@ -3,6 +3,7 @@ package com.tanquecerto.app
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -95,6 +96,16 @@ class MainActivity : Activity() {
             itemBinding.itemCarMeta.text = listOfNotNull(cutoffText, gasText).joinToString(" • ")
                 .ifBlank { car.consumptionLabel() }
             itemBinding.itemActiveCheck.visibility = if (isSelected) View.VISIBLE else View.GONE
+            val thumbnail = car.localImagePath?.let(BitmapFactory::decodeFile)
+            if (thumbnail != null) {
+                itemBinding.itemCarThumb.setImageBitmap(thumbnail)
+                itemBinding.itemCarThumb.setPadding(0, 0, 0, 0)
+                itemBinding.itemCarThumb.imageTintList = null
+            } else {
+                itemBinding.itemCarThumb.setImageResource(R.drawable.ic_directions_car)
+                itemBinding.itemCarThumb.setPadding(5, 5, 5, 5)
+                itemBinding.itemCarThumb.imageTintList = android.content.res.ColorStateList.valueOf(getColor(R.color.textSecondary))
+            }
 
             itemBinding.root.setOnClickListener {
                 if (!isSelected) {
@@ -144,17 +155,9 @@ class MainActivity : Activity() {
     }
 
     private fun loadVehicleImage(car: Vehicle) {
-        binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
-        images.execute {
-            val imageUrl = car.imageUrl ?: WikimediaImages.search(car.brand.ifBlank { car.name }, car.model)
-            val bitmap = imageUrl?.let(WikimediaImages::download)
-            runOnUiThread {
-                if (store.getSelectedVehicle()?.id == car.id) {
-                    if (bitmap != null) binding.vehicleImage.setImageBitmap(bitmap)
-                    if (car.imageUrl == null && imageUrl != null) store.save(car.copy(imageUrl = imageUrl))
-                }
-            }
-        }
+        val bitmap = car.localImagePath?.let(BitmapFactory::decodeFile)
+        if (bitmap != null) binding.vehicleImage.setImageBitmap(bitmap)
+        else binding.vehicleImage.setImageResource(R.drawable.ic_directions_car)
     }
 
     private fun openForm(car: Vehicle?) {
