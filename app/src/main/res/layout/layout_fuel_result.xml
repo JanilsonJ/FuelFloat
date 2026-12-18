@@ -3,10 +3,10 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:cardBackgroundColor="#282D35"
-    app:cardCornerRadius="16dp"
-    app:cardElevation="8dp"
-    app:strokeColor="#374151"
+    app:cardBackgroundColor="@color/surfaceContainer"
+    app:cardCornerRadius="18dp"
+    app:cardElevation="10dp"
+    app:strokeColor="@color/outlineVariant"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -15,6 +15,7 @@
         android:orientation="vertical"
         android:padding="16dp">
 
+        <!-- Header: Vehicle Switcher + Actions -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -23,94 +24,122 @@
             <TextView
                 android:id="@+id/vehicleLabel"
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="38dp"
                 android:layout_weight="1"
-                android:background="#1E2228"
+                android:background="@drawable/bg_vehicle_item"
                 android:clickable="true"
+                android:ellipsize="end"
                 android:focusable="true"
                 android:gravity="center_vertical"
-                android:minWidth="48dp"
+                android:maxLines="1"
                 android:paddingHorizontal="12dp"
-                android:text="🚗 Veículo ▾"
-                android:textColor="#D1D5DB"
+                android:text="Veículo ▾"
+                android:textColor="@color/textPrimary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
             <ImageButton
-                android:id="@+id/reloadResultButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:id="@+id/editPricesButton"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:layout_marginStart="6dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Editar preços manualmente"
+                android:padding="8dp"
+                android:src="@drawable/ic_edit" />
+
+            <ImageButton
+                android:id="@+id/reloadResultButton"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Reler preços da tela"
-                android:src="@android:drawable/ic_popup_sync"
-                android:tint="#A8AFBC" />
+                android:padding="7dp"
+                android:src="@drawable/ic_refresh" />
 
             <ImageButton
                 android:id="@+id/closeResultButton"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Fechar resultado"
-                android:src="@android:drawable/ic_menu_close_clear_cancel"
-                android:tint="#A8AFBC" />
+                android:padding="7dp"
+                android:src="@drawable/ic_close" />
         </LinearLayout>
 
+        <!-- Recommendation Headline -->
         <TextView
             android:id="@+id/recommendation"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="12dp"
             android:fontFeatureSettings="tnum"
-            android:text="⛽ Compare os preços"
-            android:textColor="#6EE7B7"
-            android:textSize="15sp"
+            android:text="Compare os preços"
+            android:textColor="@color/primary"
+            android:textSize="17sp"
             android:textStyle="bold" />
 
-        <FrameLayout
+        <!-- Comparison Bar -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp">
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/cutoffLabel"
-                android:layout_width="wrap_content"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_gravity="top|start"
+                android:layout_weight="1"
                 android:text="Corte: —"
-                android:textColor="#A8AFBC"
+                android:textColor="@color/textSecondary"
                 android:textSize="11sp" />
 
-            <View
-                android:id="@+id/cutoffMarker"
-                android:layout_width="1dp"
-                android:layout_height="20dp"
-                android:layout_gravity="top|start"
-                android:background="#A8AFBC" />
+            <TextView
+                android:id="@+id/ratioLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text=""
+                android:textColor="@color/textPrimary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:layout_marginTop="4dp">
 
             <FrameLayout
                 android:id="@+id/comparisonTrack"
                 android:layout_width="match_parent"
                 android:layout_height="8dp"
-                android:layout_gravity="bottom"
-                android:layout_marginTop="24dp"
-                android:background="#141619">
+                android:layout_gravity="center_vertical"
+                android:background="@drawable/car_image_placeholder"
+                android:clipToOutline="true">
 
                 <View
                     android:id="@+id/comparisonFill"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:background="#6EE7B7" />
+                    android:background="@color/primary" />
             </FrameLayout>
+
+            <View
+                android:id="@+id/cutoffMarker"
+                android:layout_width="2dp"
+                android:layout_height="14dp"
+                android:layout_gravity="center_vertical|start"
+                android:background="@color/textPrimary" />
         </FrameLayout>
 
         <TextView
             android:id="@+id/comparisonText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="7dp"
+            android:layout_marginTop="6dp"
             android:text="Aguardando preços de etanol e gasolina"
-            android:textColor="#A8AFBC"
+            android:textColor="@color/textSecondary"
             android:textSize="12sp" />
 
         <TextView
@@ -118,23 +147,107 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:textColor="#F3F4F6"
-            android:textSize="13sp" />
+            android:textColor="@color/textPrimary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/resultDetail"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:textColor="#A8AFBC"
+            android:layout_marginTop="2dp"
+            android:textColor="@color/textSecondary"
             android:textSize="12sp" />
+
+        <!-- Collapsible Manual Price Editor -->
+        <LinearLayout
+            android:id="@+id/manualPricesPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_vehicle_item"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="Ajustar preços manualmente (R$/L)"
+                android:textColor="@color/textSecondary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/ethanolInput"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:background="@color/background"
+                    android:hint="Etanol"
+                    android:inputType="numberDecimal"
+                    android:paddingHorizontal="8dp"
+                    android:textColor="@color/textPrimary"
+                    android:textColorHint="@color/textSecondary"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/regularInput"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:background="@color/background"
+                    android:hint="Gas. Comum"
+                    android:inputType="numberDecimal"
+                    android:paddingHorizontal="8dp"
+                    android:textColor="@color/textPrimary"
+                    android:textColorHint="@color/textSecondary"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/premiumInput"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:layout_weight="1"
+                    android:background="@color/background"
+                    android:hint="Aditivada"
+                    android:inputType="numberDecimal"
+                    android:paddingHorizontal="8dp"
+                    android:textColor="@color/textPrimary"
+                    android:textColorHint="@color/textSecondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/applyPricesButton"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="Calcular com esses preços"
+                android:textColor="@color/onPrimary"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/primary"
+                app:cornerRadius="10dp" />
+        </LinearLayout>
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="12dp"
-            android:background="#374151" />
+            android:background="@color/outlineVariant" />
 
+        <!-- Bottom Bar: Captured Prices & Savings Badge -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -146,18 +259,19 @@
                 android:id="@+id/capturedPrices"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:textColor="#E2E5EA"
+                android:textColor="@color/textPrimary"
                 android:textSize="12sp" />
 
             <TextView
                 android:id="@+id/savingsBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="#334A9B78"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="6dp"
-                android:textColor="#6EE7B7"
+                android:background="@drawable/bg_status_pill_active"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp"
+                android:textColor="@color/primary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
